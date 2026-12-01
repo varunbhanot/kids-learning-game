@@ -122,7 +122,13 @@ function blendSubject() {
   return { s, eligible };
 }
 
-const soundPart = (letter) => (clipKeys.has(letter) ? { clip: letter, fallback: letter } : { text: tx().soundAs(letter, exampleWord(letter)), lang: 'en' });
+// "s, as in sun": letter and word go to the English voice, the joining word to the Hindi one.
+function soundParts(letter) {
+  const word = exampleWord(letter);
+  if (clipKeys.has(letter)) return [{ clip: letter, fallback: t('en').soundAs(letter, word) }];
+  if (lang() === 'hi') return [{ text: letter, lang: 'en' }, { text: 'जैसे', lang: 'hi' }, { text: word, lang: 'en' }];
+  return [{ text: t('en').soundAs(letter, word), lang: 'en' }];
+}
 const letterPart = (letter) => (clipKeys.has(letter) ? { clip: letter, fallback: letter } : { text: letter, lang: 'en' });
 
 function startActivity(kind) {
@@ -147,7 +153,7 @@ async function nextPrompt(activity, id) {
   if (kind === 'pop') {
     const ids = choicesFor(sub, target, 3);
     cards = ids.map((l, i) => ({ id: l, text: l, petal: PETALS[i % PETALS.length] }));
-    parts = [{ text: phase.popAsk, lang: lang() }, soundPart(target)];
+    parts = [{ text: phase.popAsk, lang: lang() }, ...soundParts(target)];
   } else if (kind === 'ispy') {
     const ids = choicesFor(sub, target, 3, Math.random, (l) => FIRST_SOUND_WORDS[l]);
     cards = ids.map((l, i) => ({ id: l, icon: FIRST_SOUND_WORDS[l].icon, petal: PETALS[i % PETALS.length] }));
@@ -162,7 +168,7 @@ async function nextPrompt(activity, id) {
   } else {
     const letter = target;
     screen = 'activity:trace';
-    parts = [{ text: phase.traceAsk, lang: lang() }, soundPart(letter)];
+    parts = [{ text: phase.traceAsk, lang: lang() }, ...soundParts(letter)];
     current = { kind, activity, target: letter, trace: true, locked: false, parts, subjectName };
     $('trace').classList.remove('hidden');
     traceHandle = mountTrace($('trace'), letter, () => onTraceDone(id, letter));
@@ -294,7 +300,7 @@ $('grownup').onclick = () => {
     progress,
     setSettings: (next) => { settings = { ...settings, ...next }; saveSettings(settings); },
     wake: () => { wake(); },
-    reset: () => { clearProgress(); progress = freshProgress(); },
+    reset: () => { clearProgress(); Object.assign(progress, freshProgress()); world.clearStickers(); },
     onClose: async () => { await refreshClips(); if (wind.asleep) showSleep(); else showIsland(); },
   });
 };

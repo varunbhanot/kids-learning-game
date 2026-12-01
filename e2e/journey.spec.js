@@ -60,6 +60,14 @@ test('Sound Garden journey: play, sticker, gate, wind-down, offline after load',
   await page.waitForTimeout(3500);
   await shot(page, 'sunset');
 
+  // the grown-up button still works under the sunset, and wakes the island
+  await openParentCorner(page);
+  await page.click('#p-wake');
+  await expect(page.locator('[data-testid=parent-note]')).toContainText('awake');
+  await page.click('#p-save');
+  await expect.poll(async () => (await state(page)).asleep).toBe(false);
+  await expect.poll(async () => (await state(page)).screen).toBe('island');
+
   // reload: progress, sticker and settings persist; the island is awake again
   await page.reload();
   await expect.poll(async () => (await state(page)).screen).toBe('island');

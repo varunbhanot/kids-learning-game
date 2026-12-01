@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { guidePoints, isTraced, coverage } from '../src/activities/trace.js';
-import { ABC_ORDER } from '../src/data/phonics.js';
 
 describe('tracing (approved plan: finger tracing with generous tolerance)', () => {
-  it('following the guide itself traces every letter', () => {
-    for (const l of ABC_ORDER) expect(isTraced(l, guidePoints(l)), l).toBe(true);
+  it('an independently drawn l and o are accepted', () => {
+    const line = Array.from({ length: 30 }, (_, i) => [0.5, 0.1 + (i / 29) * 0.78]);
+    const ring = Array.from({ length: 60 }, (_, i) => [0.5 + 0.26 * Math.cos((i / 60) * 6.283), 0.62 + 0.26 * Math.sin((i / 60) * 6.283)]);
+    expect(isTraced('l', line)).toBe(true);
+    expect(isTraced('o', ring)).toBe(true);
   });
   it('a slightly wobbly path still counts', () => {
     const wobbly = guidePoints('o').map(([x, y]) => [x + 0.06, y - 0.05]);

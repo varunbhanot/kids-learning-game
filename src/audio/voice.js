@@ -14,9 +14,9 @@ synth?.addEventListener?.('voiceschanged', refresh);
 
 export function findVoice(lang) {
   const want = lang === 'hi' ? 'hi' : 'en';
-  const pool = voices.filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(want));
+  const pool = voices.filter((v) => v.localService && v.lang.toLowerCase().replace('_', '-').startsWith(want));
   const regional = pool.find((v) => v.lang.toLowerCase().replace('_', '-') === (want === 'hi' ? 'hi-in' : 'en-in'));
-  return regional ?? pool.find((v) => v.localService) ?? pool[0] ?? null;
+  return regional ?? pool[0] ?? null;
 }
 
 export function voiceStatus() {
@@ -31,7 +31,10 @@ function speakText(text, lang) {
     spokenLog.push(text);
     if (!synth) return resolve();
     const u = new SpeechSynthesisUtterance(text);
+    // Only on-device voices: an online voice would send her name and the prompts away.
+    // Once the voice list has loaded, a language without one stays silent.
     const v = findVoice(lang);
+    if (!v && voices.length > 0) return resolve();
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
     u.rate = 0.85;
     u.pitch = 1.15;
@@ -50,13 +53,14 @@ function playBlob(blob) {
     const url = URL.createObjectURL(blob);
     const a = new Audio(url);
     // Recordings are at most 3 seconds; do not wait forever if the browser never reports the end.
-    const guard = setTimeout(() => done(), 4500);
-    const done = () => { clearTimeout(guard); URL.revokeObjectURL(url); resolve(); };
-    a.onended = done;
-    a.onerror = done;
-    current.cancel = () => { a.pause(); done(); };
+    const guard = setTimeout(() => done(true), 4500);
+    const done = (ok = true) => { clearTimeout(guard); URL.revokeObjectURL(url); resolve(ok); };
+    a.onended = () => done(true);
+    a.onerror = () => done(false);
+    current.cancel = () => { a.pause(); done(true); };
     spokenLog.push(`[clip:${blob.size}]`);
-    a.play().catch(done);
+    // Safari can refuse to play without a tap; then the spoken sound takes over.
+    a.play().catch(() => done(false));
   });
 }
 
@@ -75,8 +79,8 @@ export async function say(parts, hooks = {}) {
     if (mine !== token) return false;
     if (part.clip) {
       const blob = await getClip(part.clip);
-      if (blob) await playBlob(blob);
-      else await speakText(part.fallback ?? part.clip, 'en');
+      const played = blob ? await playBlob(blob) : false;
+      if (!played && mine === token) await speakText(part.fallback ?? part.clip, 'en');
     } else {
       await speakText(part.text, part.lang);
     }

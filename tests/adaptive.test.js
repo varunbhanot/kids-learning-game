@@ -39,9 +39,8 @@ describe('adaptive engine (approved plan: meeting, getting it, steady)', () => {
     s.cycle = [];
     const rng = lcg();
     const picks = Array.from({ length: 10 }, () => pickNext(s, rng).id);
-    expect(picks.filter((id) => id !== 'i').length).toBeGreaterThanOrEqual(7);
-    // the other three slots must be the newer item when it exists
-    expect(picks.filter((id) => id === 'i').length).toBeLessThanOrEqual(3);
+    expect(picks.filter((id) => id !== 'i')).toHaveLength(7);
+    expect(picks.filter((id) => id === 'i')).toHaveLength(3);
   });
 
   it('introduces the next sound only when 4 of 5 current ones are steady', () => {
