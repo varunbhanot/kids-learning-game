@@ -7,7 +7,9 @@ import { STRINGS } from '../src/data/strings.js';
 // Intent: approved plan - "a tablet or phone" and "tap targets are at least 72 CSS pixels":
 // nothing in a farm prompt may leave the screen, cover a button, overlap another thing, or be too small to tap.
 // [width, height, how many bananas feeding can ask for on this screen]; landscape phones are short.
-const SCREENS = [[1180, 820, 20], [820, 1180, 20], [1024, 768, 20], [768, 1024, 20], [844, 390, 7], [390, 844, 20], [667, 375, 5], [375, 667, 15]];
+const SCREENS = [[1180, 820, 20], [820, 1180, 20], [1024, 768, 20], [768, 1024, 20], [844, 390, 17], [390, 844, 20], [667, 375, 11], [375, 667, 19],
+  // landscape Android phones with the browser bar showing
+  [740, 300, 6], [667, 300, 5], [900, 310, 8]];
 
 function lcg(seed = 5) {
   let s = seed;
@@ -69,6 +71,14 @@ describe('farm layouts fit any tablet or phone', () => {
       expect(fitting).toEqual(Array.from({ length: feedMax }, (_, i) => i + 1));
     });
   }
+
+  it('feeding on a screen too small for any count still builds a prompt with a bunny and bananas', () => {
+    for (const [w, h] of [[740, 300], [300, 200]]) {
+      const spec = buildFarmPrompt('feed', only(1), { lang: 'en', T: STRINGS.en, cap: 20, rng: lcg(1), w, h });
+      expect(spec.cards.map((c) => c.id)).toContain('bunny');
+      expect(spec.cards.filter((c) => c.id.startsWith('b') && c.id !== 'bunny').length).toBeGreaterThanOrEqual(2);
+    }
+  });
 
   it('feeding never asks for more bananas than the screen can lay out', () => {
     const sub = { introduced: [3, 9, 20], items: Object.fromEntries([3, 9, 20].map((n) => [n, { step: 0, seen: 0, right: 0, missed: 0 }])), cycle: [], missStreak: 0, completed: 0, lastId: null };

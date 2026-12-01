@@ -59,40 +59,57 @@ function fitGrid(count, w, h, max, min) {
   return null;
 }
 
-// The feed layout for n bananas, or null when the screen is too small to keep every tap target at 72 px.
-// Wide screens put the bunny in a column on the left; tall ones put it above the tray. The bananas she
-// has given sit in the band between the buttons and the tray.
-export function feedLayout(n, w, h) {
+// One attempt at the feed layout for n bananas with `extra` spare ones and tray cells of at most `cellMax`.
+// `ok` says every tap target is at least 72 px and the bunny and the given bananas have room.
+function tryFeed(n, w, h, extra, cellMax) {
   const wide = w > h * 1.4;
+  const total = n + extra;
+  const bunny = wide ? Math.max(MIN_TAP, Math.min(150, h * 0.2)) : 0;
+  const left = wide ? bunny + 36 : 20;
+  const trayW = w - left - 20;
+  const cols = Math.max(1, Math.min(total, h < 500 ? 11 : 8, Math.floor(trayW / cellMax)));
+  const cell = Math.min(cellMax, trayW / cols);
+  const rows = Math.ceil(total / cols);
+  const trayTop = h - BOTTOM_MARGIN - rows * cell;
+  const bandH = trayTop - TOP_BUTTONS - 6;
+  const cx = left + trayW / 2;
+  const tray = Array.from({ length: total }, (_, i) => {
+    const inRow = Math.min(cols, total - Math.floor(i / cols) * cols);
+    return { x: cx + ((i % cols) - (inRow - 1) / 2) * cell, y: trayTop + cell / 2 + Math.floor(i / cols) * cell, size: Math.min(88, cell * 0.92) };
+  });
+  const bunnySize = wide ? bunny : Math.max(MIN_TAP, Math.min(150, bandH * 0.85));
+  const bunnyAt = wide
+    ? { x: 20 + bunny / 2, y: (TOP_BUTTONS + h - BOTTOM_MARGIN) / 2, size: bunny }
+    : { x: 20 + bunnySize / 2, y: TOP_BUTTONS + bandH / 2, size: bunnySize };
+  const givenLeft = wide ? left : bunnyAt.x + bunnySize / 2 + 16;
+  const fit = fitGrid(total, w - 20 - givenLeft, bandH, 56, 24);
+  const gs = fit ?? { size: 24, cols: Math.max(1, Math.floor((w - 20 - givenLeft) / 28)) };
+  const gCell = gs.size + 4;
+  const given = Array.from({ length: total }, (_, i) => ({
+    x: givenLeft + (i % gs.cols) * gCell + gCell / 2, y: TOP_BUTTONS + Math.floor(i / gs.cols) * gCell + gCell / 2, size: gs.size,
+  }));
+  const ok = !!fit && cell * 0.92 >= MIN_TAP - 0.01 && bandH >= (wide ? 40 : MIN_TAP + 24);
+  return { ok, layout: { total, tray, given, bunny: bunnyAt } };
+}
+
+const CELL_STEPS = [100, 90, 80, 72 / 0.92];
+
+// The feed layout for n bananas, or null when the screen cannot keep every tap target at 72 px.
+// Wide screens put the bunny in a column on the left; tall ones put it above the tray. The bananas she
+// has given sit in the band between the buttons and the tray. Tray cells shrink to the smallest that
+// still keeps 72 px bananas before giving up.
+export function feedLayout(n, w, h) {
   for (const extra of [3, 1]) {
-    const total = n + extra;
-    const bunny = wide ? Math.max(MIN_TAP, Math.min(150, h * 0.2)) : 0;
-    const left = wide ? bunny + 36 : 20;
-    const trayW = w - left - 20;
-    const cols = Math.max(1, Math.min(total, h < 500 ? 11 : 8, Math.floor(trayW / 80)));
-    const cell = Math.min(100, trayW / cols);
-    const rows = Math.ceil(total / cols);
-    const trayTop = h - BOTTOM_MARGIN - rows * cell;
-    const bandH = trayTop - TOP_BUTTONS - 6;
-    if (cell * 0.92 < MIN_TAP || bandH < (wide ? 40 : MIN_TAP + 24)) continue;
-    const cx = left + trayW / 2;
-    const tray = Array.from({ length: total }, (_, i) => {
-      const inRow = Math.min(cols, total - Math.floor(i / cols) * cols);
-      return { x: cx + ((i % cols) - (inRow - 1) / 2) * cell, y: trayTop + cell / 2 + Math.floor(i / cols) * cell, size: Math.min(88, cell * 0.92) };
-    });
-    const bunnySize = wide ? bunny : Math.max(MIN_TAP, Math.min(150, bandH * 0.85));
-    const bunnyAt = wide ? { x: 20 + bunny / 2, y: (TOP_BUTTONS + h - BOTTOM_MARGIN) / 2, size: bunny } : { x: 20 + bunnySize / 2, y: TOP_BUTTONS + bandH / 2, size: bunnySize };
-    const givenLeft = wide ? left : bunnyAt.x + bunnySize / 2 + 16;
-    const fit = fitGrid(total, w - 20 - givenLeft, bandH, 56, 24);
-    if (!fit) continue;
-    const gCell = fit.size + 4;
-    const given = Array.from({ length: total }, (_, i) => ({
-      x: givenLeft + (i % fit.cols) * gCell + gCell / 2, y: TOP_BUTTONS + Math.floor(i / fit.cols) * gCell + gCell / 2, size: fit.size,
-    }));
-    return { total, tray, given, bunny: bunnyAt };
+    for (const cellMax of CELL_STEPS) {
+      const t = tryFeed(n, w, h, extra, cellMax);
+      if (t.ok) return t.layout;
+    }
   }
   return null;
 }
+
+// A screen too small for any count still gets a prompt: one banana, laid out as well as it can be.
+const feedLayoutOrBest = (n, w, h) => feedLayout(n, w, h) ?? feedLayout(1, w, h) ?? tryFeed(1, w, h, 1, CELL_STEPS.at(-1)).layout;
 
 const numeralCards = (ids) => ids.map((n, i) => ({ id: String(n), text: String(n), petal: PETALS[i % PETALS.length] }));
 const sayParts = (script) => script.flatMap((s) => s.say ?? []);
@@ -102,7 +119,7 @@ const builders = {
   feed(sub, c) {
     const n = pickTarget(sub, c.rng, (x) => x <= Math.min(c.cap, MAX_GROUP) && feedLayout(x, c.w, c.h));
     const at = place(c.w, c.h);
-    const lay = feedLayout(n, c.w, c.h) ?? feedLayout(1, c.w, c.h);
+    const lay = feedLayoutOrBest(n, c.w, c.h);
     const spot = ({ x, y, size }) => at(x, y, size);
     const cards = [
       { id: 'bunny', icon: '🐰', bare: true, at: spot(lay.bunny) },

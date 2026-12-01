@@ -39,6 +39,7 @@ const enterFarm = async (page) => {
 
 // Intent: approved piece C - the journey extended into the farm: every activity plays, rules hold, nothing leaves the device.
 test('Counting Farm journey: all seven activities, misses stay gentle, progress persists, nothing over the network', async ({ page }) => {
+  test.setTimeout(420_000); // 8 prompts, each waiting for device speech to finish or time out
   const requests = [];
   page.on('request', (r) => requests.push(r.url()));
   await openGame(page);
@@ -125,7 +126,7 @@ function seed(page, subjects, settings = { playMinutes: 0 }, language) {
 const fastVoices = (page) => page.addInitScript(() => {
   speechSynthesis.getVoices = () => [{ name: 'Local Hindi', lang: 'hi-IN', localService: true }, { name: 'Local English', lang: 'en-IN', localService: true }];
   window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
-  speechSynthesis.speak = (u) => setTimeout(() => u.onend?.(), 20);
+  speechSynthesis.speak = (u) => setTimeout(() => u.onend?.(), window.__speechMs ?? 20);
 });
 
 // Intent: approved piece C - "the parent corner can cap" the number range; numbers she met beyond it never come back.
@@ -200,10 +201,12 @@ test('leaving and re-entering Birds fly while birds are leaving keeps all three 
   await page.click('#farm-take');
   const t0 = Date.now();
   await page.waitForFunction(() => window.__mithu.spoken().some((x) => x.includes('flies away'))); // the last bird is on its way
+  // the new prompt speaks slowly, so its own bird leaves no earlier than 1.2 s after re-entry (removal about 2.4 s)
+  await page.evaluate(() => { window.__speechMs = 600; });
   await page.click('#back');
   await page.click('#farm-take');
-  // the first flight's removal lands at about 1.25 s, the second flight's about 1.8 s
-  await page.waitForTimeout(Math.max(0, 1500 - (Date.now() - t0)));
+  // the first flight's removal lands at about 1.25 s after t0; look at 1.7 s, well before the second one
+  await page.waitForTimeout(Math.max(0, 1700 - (Date.now() - t0)));
   const birds = (await page.evaluate(() => window.__mithu.cardIds())).filter((id) => id.startsWith('v'));
   expect(birds).toEqual(['v0', 'v1', 'v2']);
 });
