@@ -1,0 +1,375 @@
+import * as THREE from 'three';
+import { buildUnicorn } from './unicorn.js';
+import { cardTexture, emojiTexture } from './textures.js';
+
+const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.9, ...extra });
+const reduceMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+export const SPOTS = {
+  garden: { pos: new THREE.Vector3(-5.5, 0, 1.5) },
+  pond: { pos: new THREE.Vector3(5.5, 0, 1.5) },
+  farm: { pos: new THREE.Vector3(0, 0, 5.2) },
+  nest: { pos: new THREE.Vector3(0, 0, -3.2) },
+};
+const DAY = { sky: new THREE.Color('#bfe6ff'), light: new THREE.Color('#fff4e0'), sea: new THREE.Color('#8fe0e6') };
+const DUSK = { sky: new THREE.Color('#ff9ec4'), light: new THREE.Color('#ffb48a'), sea: new THREE.Color('#7a6fc0') };
+const ease = (t) => t * t * (3 - 2 * t);
+
+export function createWorld(canvas) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene();
+  scene.background = DAY.sky.clone();
+  scene.fog = new THREE.Fog(DAY.sky.clone(), 30, 60);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+  scene.add(camera);
+  const hemi = new THREE.HemisphereLight('#ffffff', '#d9b3ff', 1.1);
+  const sun = new THREE.DirectionalLight(DAY.light.clone(), 2);
+  sun.position.set(6, 12, 8);
+  scene.add(hemi, sun);
+
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(60, 40), mat(DAY.sea.clone(), { flatShading: false }));
+  sea.rotation.x = -Math.PI / 2;
+  sea.position.y = -0.6;
+  scene.add(sea);
+  const island = new THREE.Mesh(new THREE.CylinderGeometry(10.5, 12.5, 1.6, 14), mat('#ffe9b8'));
+  island.position.y = -0.8;
+  scene.add(island);
+  const grass = new THREE.Mesh(new THREE.CylinderGeometry(9.6, 10.2, 0.4, 14), mat('#b9f0b0'));
+  grass.position.y = 0;
+  scene.add(grass);
+
+  const interactive = [];
+  const tweens = [];
+  const clock = { t: 0 };
+
+  // Rainbow arch and cotton-candy trees
+  ['#ff8fb1', '#ffb86b', '#fff08a', '#9be8a0', '#8fd3ff', '#c4a3ff'].forEach((c, i) => {
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(7 - i * 0.35, 0.18, 6, 24, Math.PI), mat(c, { flatShading: false }));
+    arch.position.set(0, 0, -7.5);
+    scene.add(arch);
+  });
+  const tree = (x, z, color) => {
+    const t = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 1.2, 5), mat('#c79a7a'));
+    trunk.position.y = 0.6;
+    const top = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 0), mat(color));
+    top.position.y = 1.7;
+    t.add(trunk, top);
+    t.position.set(x, 0.2, z);
+    scene.add(t);
+  };
+  [[-8, -3, '#ffb3d9'], [8, -3, '#d9b3ff'], [-8.5, 5, '#b3e6ff'], [8.2, 5.2, '#ffd9b3'], [-3, -6, '#ffb3d9'], [3.5, -6, '#d9b3ff']]
+    .forEach(([x, z, c]) => tree(x, z, c));
+
+  // Nest
+  const nest = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.4, 6, 14), mat('#d9a679'));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.4;
+  nest.add(ring);
+  for (const [x, z, c] of [[-0.4, 0, '#ffd1e8'], [0.4, 0.2, '#d1e8ff'], [0, -0.4, '#e8d1ff']]) {
+    const egg = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), mat(c));
+    egg.scale.y = 1.3;
+    egg.position.set(x, 0.6, z);
+    nest.add(egg);
+  }
+  nest.position.copy(SPOTS.nest.pos).setY(0.2);
+  scene.add(nest);
+
+  // Spots: garden (flowers), pond (water + sleeping fairy), farm (barn + sleeping bunny)
+  const spotHit = (name, pos, radius) => {
+    const hit = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 3, 10), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.copy(pos).setY(1.5);
+    hit.userData.spot = name;
+    interactive.push(hit);
+    scene.add(hit);
+  };
+  const garden = new THREE.Group();
+  garden.position.copy(SPOTS.garden.pos);
+  const bed = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.2, 0.3, 12), mat('#c9f5c0'));
+  bed.position.y = 0.25;
+  garden.add(bed);
+  ['#ff8fb1', '#fff08a', '#c4a3ff', '#8fd3ff', '#ffb86b', '#ff8fb1', '#9be8a0'].forEach((c, i) => {
+    const a = (i / 7) * Math.PI * 2;
+    const f = new THREE.Group();
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 5), mat('#5bbf6a'));
+    stem.position.y = 0.5;
+    const bloom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 0), mat(c));
+    bloom.position.y = 1.1;
+    f.add(stem, bloom);
+    f.position.set(Math.cos(a) * 2.2, 0.3, Math.sin(a) * 2.2);
+    garden.add(f);
+  });
+  scene.add(garden);
+  spotHit('garden', SPOTS.garden.pos, 3.2);
+
+  const sleeper = (parent, emoji) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(emoji, 128), transparent: true }));
+    s.scale.set(1.4, 1.4, 1);
+    s.position.y = 1.1;
+    parent.add(s);
+    const z = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('💤', 128), transparent: true }));
+    z.scale.set(0.8, 0.8, 1);
+    z.position.set(0.8, 2.0, 0);
+    parent.add(z);
+    return z;
+  };
+  const pond = new THREE.Group();
+  pond.position.copy(SPOTS.pond.pos);
+  const water = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 0.2, 16), mat('#7fd8ff', { flatShading: false }));
+  water.position.y = 0.3;
+  pond.add(water);
+  for (const [x, z] of [[-1, 0.5], [0.8, -0.7], [1.2, 0.9]]) {
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 10), mat('#7fe0a0'));
+    pad.position.set(x, 0.45, z);
+    pond.add(pad);
+  }
+  const pondZ = sleeper(pond, '🧚');
+  scene.add(pond);
+  spotHit('pond', SPOTS.pond.pos, 3.2);
+
+  const farm = new THREE.Group();
+  farm.position.copy(SPOTS.farm.pos);
+  const barn = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.6, 1.8), mat('#ffb3c6'));
+  barn.position.set(-1.3, 1, -0.4);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.9, 1.0, 4), mat('#c4a3ff'));
+  roof.position.set(-1.3, 2.3, -0.4);
+  roof.rotation.y = Math.PI / 4;
+  farm.add(barn, roof);
+  const farmFriend = new THREE.Group();
+  farmFriend.position.x = 1.4;
+  farm.add(farmFriend);
+  const farmZ = sleeper(farmFriend, '🐇');
+  farm.scale.setScalar(0.75);
+  scene.add(farm);
+  spotHit('farm', SPOTS.farm.pos, 3);
+  const sleepers = [pondZ, farmZ];
+
+  // Mithu
+  const mithu = buildUnicorn();
+  mithu.position.copy(SPOTS.nest.pos).add(new THREE.Vector3(1.8, 0.2, 1));
+  mithu.rotation.y = -0.6;
+  scene.add(mithu);
+  interactive.push(mithu.userData.hit);
+  mithu.userData.hit.userData.mithu = true;
+  const mithuHome = mithu.position.clone();
+
+  // Twinkling fairy lights
+  const sparkleGeo = new THREE.BufferGeometry();
+  const pts = [];
+  for (let i = 0; i < 90; i++) pts.push((Math.random() - 0.5) * 24, 1 + Math.random() * 7, (Math.random() - 0.5) * 20);
+  sparkleGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const sparkles = new THREE.Points(sparkleGeo, new THREE.PointsMaterial({ color: '#fff7b0', size: 0.18, transparent: true, opacity: 0.8 }));
+  scene.add(sparkles);
+
+  // Night sky stars, hidden until sunset
+  const starGeo = new THREE.BufferGeometry();
+  const sp = [];
+  for (let i = 0; i < 120; i++) sp.push((Math.random() - 0.5) * 70, 10 + Math.random() * 18, -10 - Math.random() * 25);
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 0.3, transparent: true, opacity: 0 }));
+  scene.add(stars);
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 10), new THREE.MeshBasicMaterial({ color: '#fffbe0', transparent: true, opacity: 0 }));
+  moon.position.set(-8, 11, -20);
+  scene.add(moon);
+
+  // Stage: choice cards carried in front of the camera
+  const stage = new THREE.Group();
+  camera.add(stage);
+  let cards = [];
+
+  // Camera shots
+  const shots = {
+    island: { pos: new THREE.Vector3(0, 11, 16), look: new THREE.Vector3(0, 0.5, 0) },
+    garden: { pos: new THREE.Vector3(-4.5, 5.2, 11.5), look: new THREE.Vector3(-5, 1.2, 1) },
+    pond: { pos: new THREE.Vector3(4.5, 5.2, 11.5), look: new THREE.Vector3(5, 1.2, 1) },
+    farm: { pos: new THREE.Vector3(0, 5.2, 14.5), look: new THREE.Vector3(0, 1.2, 5) },
+  };
+  let look = shots.island.look.clone();
+  camera.position.copy(shots.island.pos);
+  camera.lookAt(look);
+  let shotName = 'island';
+
+  function tween(duration, step, done) {
+    if (reduceMotion()) { step(1); done?.(); return; }
+    tweens.push({ t: 0, duration, step, done });
+  }
+
+  function flyTo(name) {
+    shotName = name;
+    const from = camera.position.clone();
+    const fromLook = look.clone();
+    const to = shots[name];
+    tween(1.4, (k) => {
+      const e = ease(k);
+      camera.position.lerpVectors(from, to.pos, e);
+      look.lerpVectors(fromLook, to.look, e);
+      camera.lookAt(look);
+    });
+    const dest = name === 'island' ? mithuHome : SPOTS[name].pos.clone().add(new THREE.Vector3(2.4, 0.2, -2.2));
+    const m0 = mithu.position.clone();
+    tween(1.2, (k) => mithu.position.lerpVectors(m0, dest, ease(k)));
+  }
+
+  function layoutStage() {
+    const w = innerWidth, h = innerHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    const dist = 6;
+    const visH = 2 * dist * Math.tan((camera.fov * Math.PI) / 360);
+    const cardPx = Math.max(96, Math.min(w / 3.5, h * 0.3, 240));
+    const cardWorld = (cardPx / h) * visH;
+    const n = cards.length;
+    const gap = cardWorld * 0.18;
+    const total = n * cardWorld + (n - 1) * gap;
+    cards.forEach((c, i) => {
+      c.full = cardWorld;
+      c.base.set(-total / 2 + cardWorld / 2 + i * (cardWorld + gap), -visH * 0.2, -dist);
+    });
+    stage.position.set(0, 0, 0);
+  }
+  function resize() {
+    renderer.setSize(innerWidth, innerHeight, false);
+    layoutStage();
+  }
+  addEventListener('resize', resize);
+
+  function clearStage() {
+    for (const c of cards) {
+      stage.remove(c.mesh);
+      const i = interactive.indexOf(c.mesh);
+      if (i >= 0) interactive.splice(i, 1);
+      c.mesh.material.map?.dispose();
+      c.mesh.material.dispose();
+    }
+    cards = [];
+  }
+
+  // items: [{ id, text?, icon?, petal?, font? }]
+  function showCards(items) {
+    clearStage();
+    items.forEach((it, i) => {
+      const material = new THREE.MeshBasicMaterial({ map: cardTexture(it), transparent: true });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+      mesh.userData.card = it.id;
+      const halo = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.56, 28), new THREE.MeshBasicMaterial({ color: '#fff176', transparent: true, opacity: 0 }));
+      halo.position.z = -0.01;
+      mesh.add(halo);
+      stage.add(mesh);
+      interactive.push(mesh);
+      cards.push({ id: it.id, mesh, halo, base: new THREE.Vector3(), glow: false, wiggleT: -1, bloomT: -1, born: clock.t + i * 0.12 });
+      mesh.scale.setScalar(0.001);
+    });
+    layoutStage();
+  }
+  const cardById = (id) => cards.find((c) => c.id === id);
+  const wiggle = (id) => { const c = cardById(id); if (c) c.wiggleT = 0; };
+  const bloom = (id) => { const c = cardById(id); if (c) c.bloomT = 0; };
+  const glow = (id) => { const c = cardById(id); if (c) c.glow = true; };
+
+  // Sticker placement around the island
+  const stickerGroup = new THREE.Group();
+  scene.add(stickerGroup);
+  function addSticker(emoji, index) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(emoji, 128), transparent: true }));
+    const ringIndex = index % 24;
+    const ringNo = Math.floor(index / 24);
+    const a = (ringIndex / 24) * Math.PI * 2 + ringNo * 0.2;
+    const r = 8.2 - ringNo * 0.9;
+    s.position.set(Math.cos(a) * r, 0.9, Math.sin(a) * r * 0.9);
+    s.scale.set(0.9, 0.9, 1);
+    s.userData.bob = Math.random() * 6;
+    stickerGroup.add(s);
+    s.scale.setScalar(0.01);
+    tween(0.8, (k) => s.scale.setScalar(0.9 * ease(k)));
+  }
+
+  let talking = false;
+  let night = 0;
+  let nightTarget = 0;
+  function setNight(on) { nightTarget = on ? 1 : 0; }
+  function setTalking(on) { talking = on; }
+  function nudgeMithu() { tween(0.5, (k) => { mithu.position.y = 0.2 + Math.sin(k * Math.PI) * 0.6; }); }
+
+  // Taps
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  function pick(x, y) {
+    ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(interactive, false)[0];
+    if (!hit) return null;
+    const u = hit.object.userData;
+    if (u.card) return { card: u.card };
+    if (u.mithu) return { mithu: true };
+    if (u.spot) return { spot: u.spot };
+    return null;
+  }
+  const screenOf = (obj) => {
+    const v = obj.getWorldPosition(new THREE.Vector3()).project(camera);
+    return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
+  };
+  const cardScreen = (id) => { const c = cardById(id); return c ? screenOf(c.mesh) : null; };
+  const spotScreen = (name) => screenOf(interactive.find((o) => o.userData.spot === name));
+  const mithuScreen = () => screenOf(mithu.userData.hit);
+
+  function frame(dt) {
+    clock.t += dt;
+    const t = clock.t;
+    for (let i = tweens.length - 1; i >= 0; i--) {
+      const tw = tweens[i];
+      tw.t += dt;
+      const k = Math.min(1, tw.t / tw.duration);
+      tw.step(k);
+      if (k >= 1) { tweens.splice(i, 1); tw.done?.(); }
+    }
+    mithu.userData.wings.forEach((w, i) => { w.rotation.x = Math.sin(t * (talking ? 9 : 2.5) + i) * 0.25; });
+    mithu.userData.head.rotation.z = talking ? Math.sin(t * 8) * 0.12 : Math.sin(t) * 0.04;
+    sleepers.forEach((z, i) => { z.position.y = 2 + Math.sin(t * 1.5 + i) * 0.15; });
+    stickerGroup.children.forEach((s) => { s.position.y = 0.9 + Math.sin(t + s.userData.bob) * 0.12; });
+    sparkles.material.opacity = 0.5 + Math.sin(t * 2) * 0.3;
+    sea.position.y = -0.6 + Math.sin(t * 0.8) * 0.05;
+
+    night += (nightTarget - night) * Math.min(1, dt * 0.6);
+    const k = night;
+    scene.background.lerpColors(DAY.sky, DUSK.sky, k);
+    scene.fog.color.copy(scene.background);
+    sun.color.lerpColors(DAY.light, DUSK.light, k);
+    sun.intensity = 2 - k * 1.3;
+    hemi.intensity = 1.1 - k * 0.5;
+    sea.material.color.lerpColors(DAY.sea, DUSK.sea, k);
+    stars.material.opacity = Math.max(0, k * 1.4 - 0.4);
+    moon.material.opacity = Math.max(0, k * 1.4 - 0.4);
+
+    for (const c of cards) {
+      const m = c.mesh;
+      const born = Math.min(1, Math.max(0, (t - c.born) * 2.2));
+      const full = c.full;
+      let pop = 1;
+      let rot = 0;
+      if (c.bloomT >= 0) { c.bloomT += dt; const b = Math.min(1, c.bloomT / 0.7); pop = 1 + Math.sin(b * Math.PI) * 0.35; rot = Math.sin(b * Math.PI * 2) * 0.2; }
+      if (c.wiggleT >= 0) { c.wiggleT += dt; const w = c.wiggleT / 0.6; rot = w < 1 ? Math.sin(w * Math.PI * 6) * 0.22 * (1 - w) : 0; if (w >= 1) c.wiggleT = -1; }
+      if (c.glow) { pop *= 1 + Math.sin(t * 5) * 0.06; c.halo.material.opacity = 0.65 + Math.sin(t * 5) * 0.3; }
+      m.rotation.z = rot;
+      m.position.copy(c.base);
+      m.position.y += Math.sin(t * 1.4 + c.born) * 0.04;
+      m.scale.setScalar(full * ease(born) * pop);
+    }
+    renderer.render(scene, camera);
+  }
+  let last = performance.now();
+  function loop(now) {
+    frame(Math.min(0.1, (now - last) / 1000));
+    last = now;
+    requestAnimationFrame(loop);
+  }
+  resize();
+  requestAnimationFrame(loop);
+
+  return {
+    flyTo, showCards,
+    clearStage, wiggle, bloom, glow, addSticker, setNight, setTalking, nudgeMithu, pick,
+    cardScreen, spotScreen, mithuScreen, get shot() { return shotName; }, get cardCount() { return cards.length; },
+  };
+}
