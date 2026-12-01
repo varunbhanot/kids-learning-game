@@ -1,6 +1,8 @@
+import { NUMBER_CAPS, DEFAULT_CAP } from './numeracy.js';
+
 const KEY = 'mithu.settings.v1';
 export const PLAY_MINUTE_CHOICES = [0, 1, 5, 10, 15, 20, 30];
-export const DEFAULTS = { name: '', playMinutes: 15, order: 'jolly', language: 'en' };
+export const DEFAULTS = { name: '', playMinutes: 15, order: 'jolly', language: 'en', numberCap: DEFAULT_CAP };
 
 function storage() {
   try {
@@ -20,6 +22,7 @@ export function loadSettings(s = storage()) {
       if (typeof data.name === 'string') out.name = data.name.slice(0, 30);
       if (PLAY_MINUTE_CHOICES.includes(data.playMinutes)) out.playMinutes = data.playMinutes;
       if (data.order === 'jolly' || data.order === 'abc') out.order = data.order;
+      if (NUMBER_CAPS.includes(data.numberCap)) out.numberCap = data.numberCap;
       if (data.language === 'en' || data.language === 'hi') out.language = data.language;
     }
     return out;

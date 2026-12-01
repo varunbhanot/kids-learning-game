@@ -1,9 +1,21 @@
 import { PLAY_MINUTE_CHOICES } from '../engine/settings.js';
+import { NUMBER_CAPS } from '../engine/numeracy.js';
 import { ABC_ORDER } from '../data/phonics.js';
 import { voiceStatus } from '../audio/voice.js';
 import { saveClip, deleteClip, listClipKeys, getClip } from '../audio/clips.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const FARM_NAMES = { feed: 'counting', numeral: 'numerals', compare: 'more or less', add: 'adding', take: 'taking away', pattern: 'patterns', shape: 'shapes' };
+function farmSummary(progress) {
+  const parts = Object.entries(FARM_NAMES).flatMap(([kind, name]) => {
+    const sub = progress.subjects[`farm:${kind}`];
+    if (!sub) return [];
+    const steady = sub.introduced.filter((id) => sub.items[id].step === 2).length;
+    return [`${name} ${steady} of ${sub.introduced.length} steady`];
+  });
+  return parts.length ? parts.join(', ') : 'not played yet';
+}
 
 export function newGate(rng = Math.random) {
   const a = 12 + Math.floor(rng() * 8);
@@ -74,6 +86,9 @@ export function openParent(root, ctx) {
       <select id="p-order"><option value="jolly" ${s.order === 'jolly' ? 'selected' : ''}>Jolly Phonics (s a t i p n first)</option><option value="abc" ${s.order === 'abc' ? 'selected' : ''}>A to Z</option></select>
       <label for="p-lang">Mithu speaks</label>
       <select id="p-lang"><option value="en" ${s.language === 'en' ? 'selected' : ''}>English</option><option value="hi" ${s.language === 'hi' ? 'selected' : ''}>Hindi (हिन्दी)</option></select>
+      <label for="p-cap">Counting Farm numbers up to</label>
+      <select id="p-cap">${NUMBER_CAPS.map((n) => `<option value="${n}" ${n === s.numberCap ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <p class="note">Numbers past 20 join only after the earlier ones feel easy to her.</p>
       <h3>Voices</h3>
       <p class="note">English: ${status.en ? esc(status.en.name + ' (' + status.en.lang + ')') : 'none'}. Hindi: ${status.hi ? esc(status.hi.name + ' (' + status.hi.lang + ')') : 'none'}.</p>
       ${help.map((h) => `<p class="warn" data-testid="voice-help">${esc(h)}</p>`).join('')}
@@ -83,13 +98,13 @@ export function openParent(root, ctx) {
         <button class="small" data-act="rec">Record</button>
         ${keys.has(l) ? '<button class="small" data-act="play">Play</button><button class="small" data-act="del">Delete</button>' : '<span class="note">none</span>'}</div>`).join('')}</div>
       <h3>What she has met</h3>
-      <p class="note">Sounds met: ${esc(met)}<br>Sounds steady: ${esc(steady)}<br>Stickers: ${ctx.progress.stickers.length}</p>
+      <p class="note">Sounds met: ${esc(met)}<br>Sounds steady: ${esc(steady)}<br>Counting Farm: ${esc(farmSummary(ctx.progress))}<br>Stickers: ${ctx.progress.stickers.length}</p>
       <div class="row"><button class="small" id="p-wake">Wake the island</button>
       <button class="small" id="p-reset">Reset her progress</button></div>
       <p><button class="small primary" id="p-save">Save and close</button></p></div>`;
     const q = (sel) => root.querySelector(sel);
     q('#p-save').onclick = () => {
-      ctx.setSettings({ name: q('#p-name').value.trim(), playMinutes: Number(q('#p-minutes').value), order: q('#p-order').value, language: q('#p-lang').value });
+      ctx.setSettings({ name: q('#p-name').value.trim(), playMinutes: Number(q('#p-minutes').value), order: q('#p-order').value, language: q('#p-lang').value, numberCap: Number(q('#p-cap').value) });
       close();
     };
     q('#p-wake').onclick = () => { ctx.wake(); showPanel('The island is awake again.'); };

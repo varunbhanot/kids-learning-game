@@ -104,11 +104,12 @@ export function createWorld(canvas) {
   scene.add(garden);
   spotHit('garden', SPOTS.garden.pos, 3.2);
 
-  const sleeper = (parent, emoji) => {
+  const sleeper = (parent, emoji, asleep = true) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(emoji, 128), transparent: true }));
     s.scale.set(1.4, 1.4, 1);
     s.position.y = 1.1;
     parent.add(s);
+    if (!asleep) return null;
     const z = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('💤', 128), transparent: true }));
     z.scale.set(0.8, 0.8, 1);
     z.position.set(0.8, 2.0, 0);
@@ -140,11 +141,11 @@ export function createWorld(canvas) {
   const farmFriend = new THREE.Group();
   farmFriend.position.x = 1.4;
   farm.add(farmFriend);
-  const farmZ = sleeper(farmFriend, '🐇');
+  sleeper(farmFriend, '🐇', false); // the Counting Farm is open: its bunny is awake
   farm.scale.setScalar(0.75);
   scene.add(farm);
   spotHit('farm', SPOTS.farm.pos, 3);
-  const sleepers = [pondZ, farmZ];
+  const sleepers = [pondZ];
 
   // Mithu
   const mithu = buildUnicorn();
@@ -218,12 +219,21 @@ export function createWorld(canvas) {
     const visH = 2 * dist * Math.tan((camera.fov * Math.PI) / 360);
     const cardPx = Math.max(96, Math.min(w / 3.5, h * 0.3, 240));
     const cardWorld = (cardPx / h) * visH;
-    const n = cards.length;
+    const rowCards = cards.filter((c) => !c.at);
+    const n = rowCards.length;
     const gap = cardWorld * 0.18;
     const total = n * cardWorld + (n - 1) * gap;
+    const visW = visH * camera.aspect;
+    let row = 0;
     cards.forEach((c, i) => {
-      c.full = cardWorld;
-      c.base.set(-total / 2 + cardWorld / 2 + i * (cardWorld + gap), -visH * 0.2, -dist);
+      if (c.at) {
+        c.full = (c.at.size * Math.min(w, h) / h) * visH;
+        c.goal.set(c.at.x * visW, c.at.y * visH, -dist + i * 0.001);
+      } else {
+        c.full = cardWorld;
+        c.goal.set(-total / 2 + cardWorld / 2 + row++ * (cardWorld + gap), -visH * 0.2, -dist + i * 0.001);
+      }
+      if (!c.placed) { c.base.copy(c.goal); c.placed = true; }
     });
     stage.position.set(0, 0, 0);
   }
@@ -234,22 +244,14 @@ export function createWorld(canvas) {
   addEventListener('resize', resize);
 
   function clearStage() {
-    for (const c of cards) {
-      stage.remove(c.mesh);
-      const i = interactive.indexOf(c.mesh);
-      if (i >= 0) interactive.splice(i, 1);
-      c.mesh.material.map?.dispose();
-      c.mesh.material.dispose();
-      c.mesh.geometry.dispose();
-      c.halo.geometry.dispose();
-      c.halo.material.dispose();
-    }
+    for (const c of cards) disposeCard(c);
     cards = [];
   }
 
-  // items: [{ id, text?, icon?, petal?, font? }]
-  function showCards(items) {
-    clearStage();
+  // items: [{ id, text?, icon?, count?, shape?, bare?, petal?, still?, at? }]
+  // `at` places a card by fraction of the screen ({ x, y, size }, y up) instead of in the choice row;
+  // `still` cards are things to look at, not to tap.
+  function addCards(items) {
     items.forEach((it, i) => {
       const material = new THREE.MeshBasicMaterial({ map: cardTexture(it), transparent: true });
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
@@ -258,11 +260,39 @@ export function createWorld(canvas) {
       halo.position.z = -0.01;
       mesh.add(halo);
       stage.add(mesh);
-      interactive.push(mesh);
-      cards.push({ id: it.id, mesh, halo, base: new THREE.Vector3(), glow: false, wiggleT: -1, bloomT: -1, born: clock.t + i * 0.12 });
+      if (!it.still) interactive.push(mesh);
+      cards.push({ id: it.id, mesh, halo, at: it.at, base: new THREE.Vector3(), goal: new THREE.Vector3(), glow: false, wiggleT: -1, bloomT: -1, born: clock.t + Math.min(i, 6) * 0.12 });
       mesh.scale.setScalar(0.001);
     });
     layoutStage();
+  }
+  function showCards(items) {
+    clearStage();
+    addCards(items);
+  }
+  function disposeCard(c) {
+    stage.remove(c.mesh);
+    const i = interactive.indexOf(c.mesh);
+    if (i >= 0) interactive.splice(i, 1);
+    c.mesh.material.map?.dispose();
+    c.mesh.material.dispose();
+    c.mesh.geometry.dispose();
+    c.halo.geometry.dispose();
+    c.halo.material.dispose();
+  }
+  function removeCards(ids) {
+    cards = cards.filter((c) => (ids.includes(c.id) ? (disposeCard(c), false) : true));
+  }
+  // Slides a card to a new place; the frame loop eases it there.
+  function moveCard(id, at) {
+    const c = cardById(id);
+    if (!c) return;
+    c.at = at;
+    layoutStage();
+  }
+  function flyAway(ids) {
+    ids.forEach((id) => moveCard(id, { x: 0.75, y: 0.75, size: 0.05 }));
+    tween(1.2, () => {}, () => removeCards(ids));
   }
   const cardById = (id) => cards.find((c) => c.id === id);
   const wiggle = (id) => { const c = cardById(id); if (c) c.wiggleT = 0; };
@@ -366,6 +396,7 @@ export function createWorld(canvas) {
       if (c.wiggleT >= 0) { c.wiggleT += dt; const w = c.wiggleT / 0.6; rot = w < 1 ? Math.sin(w * Math.PI * 6) * 0.22 * (1 - w) : 0; if (w >= 1) c.wiggleT = -1; }
       if (c.glow) { pop *= 1 + Math.sin(t * 5) * 0.06; c.halo.material.opacity = 0.65 + Math.sin(t * 5) * 0.3; }
       m.rotation.z = rot;
+      c.base.lerp(c.goal, 1 - Math.exp(-dt * 9));
       m.position.copy(c.base);
       m.position.y += Math.sin(t * 1.4 + c.born) * 0.04;
       m.scale.setScalar(full * ease(born) * pop);
@@ -382,7 +413,7 @@ export function createWorld(canvas) {
   requestAnimationFrame(loop);
 
   return {
-    flyTo, showCards,
+    flyTo, showCards, addCards, moveCard, flyAway,
     clearStage, wiggle, bloom, glow, addSticker, clearStickers, setNight, setTalking, pick,
     cardScreen, get stickerCount() { return stickerGroup.children.length; },
   };

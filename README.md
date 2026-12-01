@@ -1,8 +1,15 @@
 # Mithu's Island
 
 A calm, pressure-free 3D island for a UKG child, built with plain JavaScript, three.js 0.187 and Vite.
-A unicorn guide, Mithu, speaks every prompt. Piece A, the **Sound Garden** (English phonics), is built;
-Akshar Pond (Hindi) and Counting Farm (maths) show a sleeping friend until they land.
+A unicorn guide, Mithu, speaks every prompt. The **Sound Garden** (English phonics) and the **Counting Farm**
+(maths) are built; Akshar Pond (Hindi) shows a sleeping friend until it lands.
+
+The Counting Farm has seven activities: feed the bunny (give N bananas while Mithu counts each one aloud),
+which number, more or less, ducks come (adding within 9), birds fly away (taking away within 9), finish a
+bead pattern, and find every shape at any size or turn. Mithu counts in English, or in Hindi (एक, दो, तीन)
+when the grown-up picks Hindi and the device has a Hindi voice. Counting reaches 20; numerals 1 to 9, then
+10 up to the number range set in the grown-up corner (10, 20, 50 or 100; default 20). Numbers past 20 join
+only after the earlier ones are steady.
 
 ```
 npm install
@@ -32,10 +39,10 @@ cache on the next launch. Progress, settings and recordings stay in that browser
 
 ## Layout
 
-- `src/engine/` adaptive practice, round, progress store, settings, wind-down (pure, unit tested; shared by later play spots)
+- `src/engine/` adaptive practice, farm prompt generators (`numeracy.js`), round, progress store, settings, wind-down (pure, unit tested; shared by later play spots)
 - `src/data/` phonics content and Mithu's words (English and Hindi)
 - `src/world/` three.js island, unicorn guide and choice cards
-- `src/activities/` finger tracing
+- `src/activities/` finger tracing and the Counting Farm prompts (`farm.js`)
 - `src/audio/` device voices and parent-recorded clips (IndexedDB)
 - `src/ui/parent.js` the grown-up corner (gate, settings, recorder, reset)
 

@@ -14,6 +14,8 @@ import { createWindDown, markPlaying, checkAtRoundEnd } from './engine/winddown.
 import { say, stopSpeaking, spoken, voiceStatus } from './audio/voice.js';
 import { listClipKeys } from './audio/clips.js';
 import { mountTrace } from './activities/trace.js';
+import { FARM_MENU, buildFarmPrompt } from './activities/farm.js';
+import { farmOrder } from './engine/numeracy.js';
 import { openParent } from './ui/parent.js';
 import { registerOffline } from './pwa.js';
 
@@ -46,6 +48,7 @@ let run = 0; // bumped on every navigation so late async steps stop themselves
 let busy = false; // a prompt is open or being wrapped up
 let current = null; // { round, parts, kind, locked }
 let traceHandle = null;
+let activitySpot = 'garden'; // which spot's menu Back returns to
 const alive = (id) => id === run;
 
 function hide(...ids) { ids.forEach((i) => $(i).classList.add('hidden')); }
@@ -84,6 +87,7 @@ function showIsland() {
 function goSpot(name) {
   if (wind.asleep) return showSleep();
   if (name === 'garden') return showGardenMenu();
+  if (name === 'farm') return showFarmMenu();
   leave();
   screen = name;
   world.flyTo(name);
@@ -98,6 +102,7 @@ function gardenOpen() {
 function showGardenMenu() {
   leave();
   screen = 'garden';
+  activitySpot = 'garden';
   world.flyTo('garden');
   const open = gardenOpen();
   $('menu').innerHTML =
@@ -109,6 +114,17 @@ function showGardenMenu() {
   $('act-trace').onclick = () => startActivity('trace');
   show('menu', 'home');
   talk([{ text: tx().gardenWelcome, lang: lang() }]);
+}
+
+function showFarmMenu() {
+  leave();
+  screen = 'farm';
+  activitySpot = 'farm';
+  world.flyTo('farm');
+  $('menu').innerHTML = FARM_MENU.map((m) => pick(m.label, m.icon, `farm-${m.kind}`)).join('');
+  FARM_MENU.forEach((m) => { $(`farm-${m.kind}`).onclick = () => startActivity(`farm-${m.kind}`); });
+  show('menu', 'home');
+  talk([{ text: tx().farm.welcome, lang: lang() }]);
 }
 
 // ---- activities ---------------------------------------------------------
@@ -135,6 +151,9 @@ function startActivity(kind) {
   if (wind.asleep) return showSleep();
   leave();
   screen = `activity:${kind}`;
+  activitySpot = kind.startsWith('farm-') ? 'farm' : 'garden';
+  $('back').textContent = activitySpot === 'farm' ? '🐇' : '🌼';
+  $('back').setAttribute('aria-label', activitySpot === 'farm' ? 'Back to the farm' : 'Back to the garden');
   markPlaying(wind);
   show('home', 'back', 'say');
   nextPrompt(kind, run);
@@ -142,6 +161,7 @@ function startActivity(kind) {
 
 async function nextPrompt(activity, id) {
   if (!alive(id)) return;
+  if (activity.startsWith('farm-')) return nextFarmPrompt(activity.slice(5), id);
   let kind = activity;
   busy = true;
   const sub = phonics();
@@ -186,6 +206,25 @@ async function nextPrompt(activity, id) {
   if (alive(id) && current) current.locked = false;
 }
 
+
+const farmSubject = (kind) => subjectOf(progress, `farm:${kind}`, farmOrder(kind, settings.numberCap));
+
+async function nextFarmPrompt(kind, id) {
+  busy = true;
+  const spec = buildFarmPrompt(kind, farmSubject(kind), { lang: lang(), T: tx(), cap: settings.numberCap, w: innerWidth, h: innerHeight });
+  current = { ...spec, kind, activity: `farm-${kind}`, subjectName: `farm:${kind}`, locked: true };
+  world.showCards(spec.cards);
+  for (const step of spec.script) {
+    if (!alive(id)) return;
+    if (step.say) await talk(step.say);
+    if (step.add) world.addCards(step.add);
+    if (step.away) { world.flyAway(step.away); await new Promise((r) => setTimeout(r, 1300)); }
+  }
+  if (alive(id) && current) current.locked = false;
+}
+
+const farmApi = { world, say: (parts) => talk(parts), succeed: (misses, lead) => succeed(misses, lead) };
+
 async function onTraceDone(id, letter) {
   if (!alive(id) || !current || current.locked) return;
   current.locked = true;
@@ -195,6 +234,12 @@ async function onTraceDone(id, letter) {
 
 // Finish: save, maybe a sticker, maybe sunset, then the next prompt.
 function recordAnswer(subject, target, misses) {
+  if (subject.startsWith('farm:')) {
+    const kind = subject.slice(5);
+    recordPrompt(farmSubject(kind), target, misses, farmOrder(kind, settings.numberCap));
+    persist();
+    return;
+  }
   const blend = subject === 'blend';
   recordPrompt(blend ? blendSubject().s : phonics(), target, misses, blend ? blendEligible() : order());
   persist();
@@ -217,18 +262,24 @@ async function finishPrompt(id) {
   nextPrompt(kind, id);
 }
 
-function onCard(cardId) {
-  if (!current?.round || current.locked) return;
+// A right answer: credit is recorded at once, so leaving during the cheer does not lose it.
+function succeed(misses, lead = []) {
   const id = run;
+  current.locked = true;
+  recordAnswer(current.subjectName, current.subjectId ?? current.target, misses);
+  const cheer = [...lead, { text: rand(tx().cheer), lang: lang() }];
+  if (current.wordAfter) cheer.unshift({ text: current.target, lang: 'en' });
+  talk(cheer).then(() => finishPrompt(id));
+}
+
+function onCard(cardId) {
+  if (!current || current.locked) return;
+  if (current.tap) return void current.tap(cardId, farmApi);
+  if (!current.round) return;
   const r = tap(current.round, cardId);
   if (r.result === 'right') {
-    current.locked = true;
     world.bloom(cardId);
-    // Credit is recorded now, so leaving during the cheer does not lose it.
-    recordAnswer(current.subjectName, current.target, r.misses);
-    const cheer = [{ text: rand(tx().cheer), lang: lang() }];
-    if (current.wordAfter) cheer.unshift({ text: current.target, lang: 'en' });
-    talk(cheer).then(() => finishPrompt(id));
+    succeed(r.misses);
   } else if (r.result === 'miss') {
     world.wiggle(cardId);
     const parts = [{ text: tx().tryAgain, lang: lang() }, ...current.parts];
@@ -303,7 +354,7 @@ function repeat() {
 }
 $('say').onclick = repeat;
 $('home').onclick = showIsland;
-$('back').onclick = showGardenMenu;
+$('back').onclick = () => (activitySpot === 'farm' ? showFarmMenu() : showGardenMenu());
 $('grownup').onclick = () => {
   stopSpeaking();
   openParent($('parent'), {
@@ -323,7 +374,7 @@ Promise.all([document.fonts.load('700 40px Andika'), document.fonts.load('700 40
 if (new URLSearchParams(location.search).has('hooks')) {
   // Read-only view for the browser journey; no way to answer for her.
   window.__mithu = {
-    state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [] }),
+    state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [], farm: current?.view?.() ?? null }),
     card: (cardId) => world.cardScreen(cardId),
     spoken: () => spoken().slice(),
     stickerSprites: () => world.stickerCount,

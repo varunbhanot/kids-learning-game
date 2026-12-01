@@ -3,31 +3,67 @@ import * as THREE from 'three';
 export const LATIN = '"Andika", "Comic Sans MS", sans-serif';
 export const DEVANAGARI = '"Noto Sans Devanagari", sans-serif';
 
+const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+
+// A shape drawn at a turn; a rectangle is longer than a square so the two cannot be mistaken.
+function drawShape(g, kind, mid, size, turn) {
+  const r = size * 0.4;
+  g.save();
+  g.translate(mid, mid);
+  g.rotate((turn * Math.PI) / 180);
+  g.fillStyle = { circle: '#ff8fb1', square: '#8fd3ff', triangle: '#ffd966', rectangle: '#9be8a0' }[kind];
+  g.strokeStyle = '#5b3a8c';
+  g.lineWidth = size * 0.035;
+  g.lineJoin = 'round';
+  g.beginPath();
+  if (kind === 'circle') g.arc(0, 0, r, 0, Math.PI * 2);
+  else if (kind === 'square') g.rect(-r * 0.85, -r * 0.85, r * 1.7, r * 1.7);
+  else if (kind === 'rectangle') g.rect(-r * 1.15, -r * 0.6, r * 2.3, r * 1.2);
+  else { g.moveTo(0, -r); g.lineTo(r * 0.95, r * 0.75); g.lineTo(-r * 0.95, r * 0.75); g.closePath(); }
+  g.fill();
+  g.stroke();
+  g.restore();
+}
+
 // Cards are drawn with the browser's text engine so Devanagari matras join correctly.
-export function cardTexture({ text, icon, petal = '#ffb3d9', size = 256, font = LATIN }) {
+// `count` draws that many of `icon` in a grid; `shape` draws a turned shape; `bare` leaves out the flower.
+export function cardTexture({ text, icon, count, shape, bare = false, petal = '#ffb3d9', size = 256, font = LATIN }) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d');
   const mid = size / 2;
-  g.fillStyle = petal;
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    g.beginPath();
-    g.ellipse(mid + Math.cos(a) * size * 0.3, mid + Math.sin(a) * size * 0.3, size * 0.2, size * 0.2, 0, 0, 7);
-    g.fill();
-  }
-  g.fillStyle = '#fffaf0';
-  g.beginPath();
-  g.arc(mid, mid, size * 0.34, 0, 7);
-  g.fill();
   g.textAlign = 'center';
   g.textBaseline = 'middle';
+  if (!bare) {
+    g.fillStyle = petal;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      g.beginPath();
+      g.ellipse(mid + Math.cos(a) * size * 0.3, mid + Math.sin(a) * size * 0.3, size * 0.2, size * 0.2, 0, 0, 7);
+      g.fill();
+    }
+    g.fillStyle = '#fffaf0';
+    g.beginPath();
+    g.arc(mid, mid, size * 0.34, 0, 7);
+    g.fill();
+  }
   g.fillStyle = '#5b3a8c';
-  if (icon) {
-    g.font = `${size * 0.4}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+  if (shape) {
+    drawShape(g, shape.kind, mid, size, shape.turn);
+  } else if (count) {
+    const cols = count <= 4 ? 2 : 3;
+    const rows = Math.ceil(count / cols);
+    const cell = (size * 0.62) / Math.max(cols, rows, 2);
+    g.font = `${cell * 0.85}px ${EMOJI_FONT}`;
+    for (let i = 0; i < count; i++) {
+      const inRow = Math.min(cols, count - Math.floor(i / cols) * cols);
+      g.fillText(icon, mid + ((i % cols) - (inRow - 1) / 2) * cell, mid + (Math.floor(i / cols) - (rows - 1) / 2) * cell + cell * 0.04);
+    }
+  } else if (icon) {
+    g.font = `${size * (bare ? 0.8 : 0.4)}px ${EMOJI_FONT}`;
     g.fillText(icon, mid, mid + size * 0.02);
   } else {
-    g.font = `700 ${size * 0.42}px ${font}`;
+    g.font = `700 ${size * (String(text).length > 2 ? 0.32 : 0.42)}px ${font}`;
     g.fillText(text, mid, mid + size * 0.02);
   }
   const tex = new THREE.CanvasTexture(c);
