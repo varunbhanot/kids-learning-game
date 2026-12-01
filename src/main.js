@@ -83,7 +83,6 @@ function goSpot(name) {
   if (name === 'garden') return showGardenMenu();
   leave();
   screen = name;
-  const id = run;
   world.flyTo(name);
   show('home');
   talk([{ text: tx().friendSleeping, lang: lang() }]);
@@ -96,7 +95,6 @@ function gardenOpen() {
 function showGardenMenu() {
   leave();
   screen = 'garden';
-  const id = run;
   world.flyTo('garden');
   const open = gardenOpen();
   $('menu').innerHTML =
@@ -164,8 +162,8 @@ async function nextPrompt(activity, id) {
     target = pickNext(s).id;
     const ids = choicesFor(s, target, 3);
     cards = ids.map((w, i) => ({ id: w, icon: BLEND_WORDS.find((b) => b.word === w).icon, petal: PETALS[i % PETALS.length] }));
-    // The captain's choice: say the word first only until every one of its sounds is recorded,
-    // so blending is real once a grown-up has recorded them; the word then comes in the cheer.
+    // Say the word first only until every one of its sounds is recorded, so blending is real
+    // once a grown-up has recorded them; the word is then named after her right tap.
     const recorded = [...target].every((l) => clipKeys.has(l));
     wordAfter = recorded;
     parts = [...[...target].map(letterPart), ...(recorded ? [] : [{ text: target, lang: 'en' }]), { text: phase.blendTail, lang: lang() }];
