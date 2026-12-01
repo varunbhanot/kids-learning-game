@@ -4,8 +4,8 @@ export const SWAR = ['अ', 'आ', 'इ', 'ई', 'उ', 'ऊ', 'ऋ', 'ए', '�
 const VYANJAN = ['क', 'ख', 'ग', 'घ', 'ङ', 'च', 'छ', 'ज', 'झ', 'ञ', 'ट', 'ठ', 'ड', 'ढ', 'ण', 'त', 'थ', 'द', 'ध', 'न', 'प', 'फ', 'ब', 'भ', 'म', 'य', 'र', 'ल', 'व', 'श', 'ष', 'स', 'ह'];
 export const CONJUNCTS = ['क्ष', 'त्र', 'ज्ञ', 'श्र'];
 
-// The letters the first words are made of come first among the consonants, so two-letter
-// words open after a few weeks of play rather than after all 33.
+// The 14 letters the first words are made of come first among the consonants, so two-letter
+// words open after about 18 aksharas rather than about 41 in plain क to ह order. All 33 are still taught.
 const WORD_LETTERS = ['क', 'प', 'न', 'ल', 'ज', 'र', 'घ', 'फ', 'ब', 'स', 'ग', 'म', 'त', 'व'];
 export const VYANJAN_ORDER = [...WORD_LETTERS, ...VYANJAN.filter((c) => !WORD_LETTERS.includes(c))];
 export const AKSHAR_ORDER = [...SWAR, ...VYANJAN_ORDER, ...CONJUNCTS];

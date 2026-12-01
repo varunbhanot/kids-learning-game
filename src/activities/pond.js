@@ -1,6 +1,6 @@
 import { AKSHAR, JOIN_WORDS, MATRA_WORDS, eligibleWords, soundsAlike } from '../data/akshar.js';
 import { t } from '../data/strings.js';
-import { pickNext, choicesFor, steadyCount } from '../engine/adaptive.js';
+import { pickNext, choicesFor, steadyCount, stepOf, STEADY } from '../engine/adaptive.js';
 import { DEVANAGARI } from '../world/textures.js';
 
 export const POND_KINDS = ['catch', 'first', 'join', 'matra', 'htrace'];
@@ -12,6 +12,8 @@ const MIN_WORDS = 3;
 const steadyOf = (sub) => (sub ? steadyCount(sub) : 0);
 
 // Syllables of a word made of consonants with an optional आ matra: जल -> ज, ल; राजा -> रा, जा.
+// Roman sound of one syllable for the English fallback: ज -> ja, रा -> raa.
+export const romanSyllable = (syl) => AKSHAR[syl[0]].r + (syl.length > 1 ? 'a' : '');
 export const syllables = (word) => word.match(/[क-ह]ा?/g) ?? [];
 
 export const aksharMet = (progress) => new Set(progress.subjects.akshar?.introduced ?? []);
@@ -41,11 +43,17 @@ export function pondPrompt(kind, { akshar, join, matra, hi, clips = null, rng = 
     const ids = choicesFor(sub, target, 3, rng);
     const w = byWord[target];
     const ask = kind === 'join' ? tx.joinAsk : tx.matraAsk;
-    // Hindi: the aksharas, then the word they make. English fallback names the word in roman.
+    // Until the word is steady Mithu says the letters and then the word; once steady she says only the
+    // letters and names the word after the right tap (afterWord), so the child does the joining.
+    const known = stepOf(sub, target) === STEADY;
+    const syl = syllables(target);
     const parts = hi
-      ? [{ text: ask, lang }, ...syllables(target).map((text) => ({ text, lang })), { text: target, lang }, { text: tx.joinTail, lang }]
-      : [{ text: `${ask} ${w.wr}?`, lang }];
-    return { kind, subjectName: kind, target, cards: cardOf(ids, (id) => ({ id, icon: byWord[id].icon })), parts, wordBar: target };
+      ? [{ text: ask, lang }, ...syl.map((text) => ({ text, lang })), ...(known ? [] : [{ text: target, lang }]), { text: tx.joinTail, lang }]
+      : known
+        ? [{ text: tx.joinLetters, lang }, { text: syl.map(romanSyllable).join(', '), lang }, { text: tx.joinTail, lang }]
+        : [{ text: `${ask} ${w.wr}?`, lang }];
+    const afterWord = known ? { text: hi ? target : w.wr, lang } : null;
+    return { kind, subjectName: kind, target, cards: cardOf(ids, (id) => ({ id, icon: byWord[id].icon })), parts, wordBar: target, afterWord };
   }
   const target = pickNext(akshar, rng).id;
   const row = AKSHAR[target];

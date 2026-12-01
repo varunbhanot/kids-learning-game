@@ -33,6 +33,19 @@ const goHome = async (page) => {
   await expect.poll(async () => (await state(page)).screen).toBe('island');
 };
 
+// Intent: captain's choice on the review - say the word until she knows it, then letters only.
+test('a steady two-letter word is said as letters and named after the right tap', async ({ page }) => {
+  await hindiVoice(page);
+  await seed(page, { met: 27, steady: 27, joinSteady: 6 });
+  await openGame(page);
+  await enter(page, 'join');
+  await waitPrompt(page);
+  const { target } = await state(page);
+  expect(await page.evaluate(() => window.__mithu.spoken())).not.toContain(target);
+  await answerRight(page);
+  await expect.poll(async () => page.evaluate(() => window.__mithu.spoken())).toContain(target);
+});
+
 // Intent: approved piece B - catch the letter, pressure-free: a miss wiggles, 2 misses glow, a sticker after 5.
 test('Akshar Pond journey: catch the letter, miss twice, sticker after 5, reload keeps progress, nothing leaves the device', async ({ page }) => {
   const requests = [];
@@ -79,6 +92,8 @@ test('Akshar Pond journey: catch the letter, miss twice, sticker after 5, reload
   const after = await state(page);
   expect(after.aksharIntroduced.length).toBeGreaterThanOrEqual(3);
   expect(after.aksharIntroduced.slice(0, 3)).toEqual(['अ', 'आ', 'इ']);
+  const right = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('mithu.progress.v1')).subjects.akshar.items).reduce((n, i) => n + i.right, 0));
+  expect(right).toBeGreaterThanOrEqual(1);
   const origin = new URL(page.url()).origin;
   expect(requests.filter((u) => !u.startsWith(origin) && !u.startsWith('data:') && !u.startsWith('blob:'))).toEqual([]);
   fs.writeFileSync(`${process.env.EVIDENCE ?? '/tmp'}/pond-requests.log`, requests.join('\n'));

@@ -3,7 +3,7 @@ import { SWAR, CONJUNCTS, VYANJAN_ORDER, AKSHAR_ORDER, AKSHAR, JOIN_WORDS, MATRA
 import { AKSHAR_STROKES } from '../src/data/akshar-strokes.js';
 import { guidePoints, isTraced, coverage } from '../src/activities/trace.js';
 import { createSubject, recordPrompt, STEADY } from '../src/engine/adaptive.js';
-import { pondPrompt, pondOpen, syllables, JOIN_UNLOCK_STEADY } from '../src/activities/pond.js';
+import { pondPrompt, pondOpen, syllables, romanSyllable, JOIN_UNLOCK_STEADY } from '../src/activities/pond.js';
 
 // Intent: approved piece B - 13 swar, then 33 vyanjan plus क्ष त्र ज्ञ श्र; every akshar has a word and a picture.
 describe('akshar content', () => {
@@ -149,6 +149,36 @@ describe('pond prompts', () => {
     expect(p.cards.map((c) => c.id).sort()).toEqual([...ids].sort());
     expect(p.wordBar).toBe(p.target);
     expect(p.parts.map((x) => x.text)).toContain(p.target);
+  });
+});
+
+// Intent: captain's choice on the review - say the word until she knows it, then letters only.
+describe('joining letters', () => {
+  const akshar = createSubject(AKSHAR_ORDER);
+  const words = ['जल', 'घर', 'नल'];
+  const sub = (steady) => { const s = createSubject(words); words.forEach((w, i) => { s.items[w].step = i < steady ? STEADY : 0; }); return s; };
+  const spokenTexts = (p) => p.parts.map((x) => x.text);
+  it('a word she does not know yet is said whole, and nothing is named after her tap', () => {
+    const p = pondPrompt('join', { akshar, join: sub(0), hi: true });
+    expect(spokenTexts(p)).toContain(p.target);
+    expect(p.afterWord).toBeNull();
+  });
+  it('a steady word is said as letters only and named after her tap', () => {
+    const p = pondPrompt('join', { akshar, join: sub(3), hi: true });
+    expect(spokenTexts(p)).not.toContain(p.target);
+    expect(spokenTexts(p)).toEqual(expect.arrayContaining(syllables(p.target)));
+    expect(p.afterWord).toEqual({ text: p.target, lang: 'hi' });
+  });
+  it('without a Hindi voice the letters are said in roman and the word is named after her tap', () => {
+    const p = pondPrompt('join', { akshar, join: sub(3), hi: false });
+    const roman = { 'जल': 'ja, la', 'घर': 'gha, ra', 'नल': 'na, la' }[p.target];
+    expect(spokenTexts(p)).toContain(roman);
+    expect(p.afterWord.lang).toBe('en');
+    expect(p.afterWord.text).toBe(JOIN_WORDS.find((w) => w.word === p.target).wr);
+  });
+  it('names the roman sound of an आ syllable', () => {
+    expect(romanSyllable('रा')).toBe('raa');
+    expect(romanSyllable('ज')).toBe('ja');
   });
 });
 

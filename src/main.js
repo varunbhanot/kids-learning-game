@@ -181,7 +181,7 @@ async function nextPondPrompt(activity, id) {
     await talk(p.parts);
     return;
   }
-  current = { kind: p.kind, activity, round: createRound(p.target, p.cards.map((c) => c.id)), parts: p.parts, locked: true, target: p.target, subjectName: p.subjectName, wordBar: p.wordBar ?? null };
+  current = { kind: p.kind, activity, round: createRound(p.target, p.cards.map((c) => c.id)), parts: p.parts, locked: true, target: p.target, subjectName: p.subjectName, wordBar: p.wordBar ?? null, afterWord: p.afterWord ?? null };
   world.showCards(p.cards);
   await talk(p.parts);
   if (alive(id) && current) current.locked = false;
@@ -285,6 +285,7 @@ function onCard(cardId) {
     recordAnswer(current.subjectName, current.target, r.misses);
     const cheer = [{ text: rand(tx().cheer), lang: lang() }];
     if (current.wordAfter) cheer.unshift({ text: current.target, lang: 'en' });
+    if (current.afterWord) cheer.unshift(current.afterWord);
     talk(cheer).then(() => finishPrompt(id));
   } else if (r.result === 'miss') {
     world.wiggle(cardId);

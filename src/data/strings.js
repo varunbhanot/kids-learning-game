@@ -20,6 +20,8 @@ export const STRINGS = {
     catchAsk: 'Which letter is',
     firstAsk: 'Which picture starts with the sound',
     joinAsk: 'Let us join the letters. Which picture is',
+    joinLetters: 'Let us join the letters.',
+    joinTail: 'Which one is it?',
     matraAsk: 'Which picture is',
     pondTraceAsk: 'Let us draw this letter together. Follow the dots with your finger. The line on top comes last.',
   },
