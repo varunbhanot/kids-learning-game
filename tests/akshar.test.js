@@ -62,7 +62,24 @@ describe('tracing guides match the letters', () => {
   });
   it('the अ family has the upper curve of अ, not only its lower bowl', () => {
     // the right edge of अ's upper curve, away from the top line and the crossbar
-    expect(near('अ', [0.52, 0.3], 0.03)).toBe(true);
+    // the first stroke is an arc at least 0.2 wide whose lowest point sits well above the bowl's
+    const upper = (a) => {
+      const [arc, bowl] = AKSHAR_STROKES[a];
+      const xs = arc.map((p) => p[0]);
+      return Math.max(...xs) - Math.min(...xs) >= 0.2 && Math.max(...arc.map((p) => p[1])) <= Math.max(...bowl.map((p) => p[1])) - 0.2;
+    };
+    for (const a of ['अ', 'आ', 'ओ', 'औ', 'अं', 'अः']) expect(upper(a), a).toBe(true);
+  });
+  // Intent: review finding - these guides lost a loop, bowl or tail to the font skeleton; each point
+  // is read off the letter's own glyph (tools/strokes-sheet.mjs) where the old guide had no stroke.
+  it.each([
+    ['ल', 'left bowl', [150, 345]], ['र', 'long tail', [260, 355]], ['थ', 'top loop', [205, 135]],
+    ['ध', 'top loop', [125, 52]], ['श', 'tail end', [215, 385]], ['क्ष', 'ball', [240, 290]],
+    ['श्र', 'loop, right side', [240, 150]], ['भ', 'bottom curl', [150, 312]], ['द', 'ball', [335, 285]],
+    ['त्र', 'lower arm tip', [95, 335]], ['ऋ', 'lower-left arm', [75, 305]], ['ह', 'lower bowl', [130, 300]],
+    ['ज्ञ', 'right arc', [245, 250]],
+  ])('%s guide draws its %s', (letter, _part, [x, y]) => {
+    expect(near(letter, [x / 450, y / 450], 0.04)).toBe(true);
   });
   it('no stroke other than the top line lies along the top line', () => {
     for (const a of AKSHAR_ORDER) {
@@ -171,10 +188,21 @@ describe('joining letters', () => {
   });
   it('without a Hindi voice the letters are said in roman and the word is named after her tap', () => {
     const p = pondPrompt('join', { akshar, join: sub(3), hi: false });
-    const roman = { 'जल': 'ja, la', 'घर': 'gha, ra', 'नल': 'na, la' }[p.target];
-    expect(spokenTexts(p)).toContain(roman);
+    const roman = { 'जल': ['ja', 'la'], 'घर': ['gha', 'ra'], 'नल': ['na', 'la'] }[p.target];
+    expect(spokenTexts(p)).toEqual(expect.arrayContaining(roman));
     expect(p.afterWord.lang).toBe('en');
     expect(p.afterWord.text).toBe(JOIN_WORDS.find((w) => w.word === p.target).wr);
+  });
+  // Intent: review finding - a recorded akshar is played instead of the device voice in joined words too.
+  it('a recorded letter of a steady word plays its clip, the other letters keep the voice', () => {
+    const laWords = createSubject(['जल', 'नल']);
+    Object.values(laWords.items).forEach((i) => { i.step = STEADY; });
+    const p = pondPrompt('join', { akshar, join: laWords, hi: true, clips: new Set(['ल']) });
+    const [first, second] = syllables(p.target);
+    const byLetter = (l) => p.parts.find((x) => x.clip === l || x.text === l);
+    expect(byLetter('ल')).toEqual({ clip: 'ल', fallback: 'ल', fallbackLang: 'hi' });
+    const other = [first, second].find((l) => l !== 'ल');
+    expect(byLetter(other)).toEqual({ text: other, lang: 'hi' });
   });
   it('names the roman sound of an आ syllable', () => {
     expect(romanSyllable('रा')).toBe('raa');

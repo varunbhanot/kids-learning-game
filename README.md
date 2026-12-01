@@ -55,6 +55,7 @@ Fonts (Andika, Noto Sans Devanagari, OFL-1.1) are bundled.
 
 `src/data/akshar-strokes.js` is generated: `node tools/make-akshar-strokes.mjs` thins the bundled Noto Sans
 Devanagari glyphs to strokes (top line last) and `node tools/strokes-sheet.mjs out.png` draws them over the font
-for a look. Pass `FIT=<file>` to both.
+for a look. Pass `FIT=<file>` to both. The font skeleton cannot draw every letter (dots, loops, tails), so
+hand corrections live in `tools/akshar-stroke-fixes.mjs`; the generator applies them, so a rerun keeps them.
 
 `npm run e2e` serves on port 4173; set `E2E_PORT` when something else holds it.

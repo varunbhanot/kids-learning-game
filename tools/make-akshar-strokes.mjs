@@ -5,7 +5,7 @@
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { AKSHAR_ORDER } from '../src/data/akshar.js';
-import { fixBody } from './akshar-stroke-fixes.mjs';
+import { fixBody, HAND_BODY } from './akshar-stroke-fixes.mjs';
 
 const font = fs.readFileSync('node_modules/@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-500-normal.woff2').toString('base64');
 const browser = await chromium.launch();
@@ -187,7 +187,7 @@ for (const l of AKSHAR_ORDER) {
 // corrections need the generated अ as their pattern, so apply them once every letter is done
 const pattern = { strokes: result['अ'].strokes.slice(0, -1) };
 for (const l of AKSHAR_ORDER) {
-  if (!['अ', 'आ', 'ओ', 'औ', 'अं', 'अः', 'ङ', 'ई'].includes(l)) continue;
+  if (!['अ', 'आ', 'ओ', 'औ', 'अं', 'अः', 'ङ', 'ई'].includes(l) && !(l in HAND_BODY)) continue;
   const all = result[l].strokes;
   result[l].strokes = [...fixBody(l, all.slice(0, -1), pattern), all.at(-1)];
 }
