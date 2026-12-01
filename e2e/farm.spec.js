@@ -199,14 +199,13 @@ test('leaving and re-entering Birds fly while birds are leaving keeps all three 
   await openGame(page);
   await enterFarm(page);
   await page.click('#farm-take');
-  const t0 = Date.now();
   await page.waitForFunction(() => window.__mithu.spoken().some((x) => x.includes('flies away'))); // the last bird is on its way
-  // the new prompt speaks slowly, so its own bird leaves no earlier than 1.2 s after re-entry (removal about 2.4 s)
-  await page.evaluate(() => { window.__speechMs = 600; });
+  // From here speech takes a minute, so the new prompt never reaches its own flight during the test.
+  await page.evaluate(() => { window.__speechMs = 60_000; });
   await page.click('#back');
   await page.click('#farm-take');
-  // the first flight's removal lands at about 1.25 s after t0; look at 1.7 s, well before the second one
-  await page.waitForTimeout(Math.max(0, 1700 - (Date.now() - t0)));
+  // The first flight's removal fires when its animation ends (a second or so of frames); wait well past it.
+  await page.waitForTimeout(6000);
   const birds = (await page.evaluate(() => window.__mithu.cardIds())).filter((id) => id.startsWith('v'));
   expect(birds).toEqual(['v0', 'v1', 'v2']);
 });
