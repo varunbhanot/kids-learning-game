@@ -125,7 +125,7 @@ export function createWorld(canvas) {
     pad.position.set(x, 0.45, z);
     pond.add(pad);
   }
-  const pondZ = sleeper(pond, '🧚');
+  sleeper(pond, '🧚').visible = false; // the pond fairy is awake now; only the farm friend still sleeps
   scene.add(pond);
   spotHit('pond', SPOTS.pond.pos, 3.2);
 
@@ -144,7 +144,7 @@ export function createWorld(canvas) {
   farm.scale.setScalar(0.75);
   scene.add(farm);
   spotHit('farm', SPOTS.farm.pos, 3);
-  const sleepers = [pondZ, farmZ];
+  const sleepers = [farmZ];
 
   // Mithu
   const mithu = buildUnicorn();

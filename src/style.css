@@ -13,7 +13,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 #back { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 112px; }
 #say { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; }
 .grownup { z-index: 5; position: absolute; bottom: 8px; right: 8px; width: 48px; height: 48px; border-radius: 12px; background: #ffffff66; font-size: 1.4rem; opacity: .55; }
-#ui > .dock { position: absolute; left: 0; right: 0; bottom: max(24px, env(safe-area-inset-bottom)); display: flex; gap: 18px; justify-content: center; pointer-events: none; padding: 0 12px; }
+#ui > .dock { position: absolute; left: 0; right: 0; bottom: max(24px, env(safe-area-inset-bottom)); display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; pointer-events: none; padding: 0 12px; }
 .dock > * { pointer-events: auto; }
 .pick { width: 112px; min-height: 112px; padding: 10px 6px; background: var(--cream); border-radius: 28px; box-shadow: 0 5px 0 #e6b8f0, 0 10px 20px #0002; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 1rem; }
 .pick .icon { font-size: 2.8rem; line-height: 1; }
@@ -38,3 +38,4 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 #sleep .moon { font-size: 5rem; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 #ui > #parent { z-index: 10; }
+#wordbar { position: absolute; left: 50%; top: max(112px, calc(env(safe-area-inset-top) + 98px)); transform: translateX(-50%); padding: 6px 34px 14px; border-radius: 32px; background: var(--cream); box-shadow: 0 5px 0 #e6b8f0, 0 10px 20px #0002; font-family: "Noto Sans Devanagari", "Andika", sans-serif; font-weight: 700; font-size: 4.4rem; line-height: 1.5; pointer-events: none; white-space: nowrap; }

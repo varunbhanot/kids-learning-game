@@ -63,6 +63,9 @@ export function openParent(root, ctx) {
     const sub = ctx.progress.subjects.phonics;
     const met = sub ? sub.introduced.join(' ') : 'none yet';
     const steady = sub ? sub.introduced.filter((id) => sub.items[id].step === 2).join(' ') || 'none yet' : 'none yet';
+    const ak = ctx.progress.subjects.akshar;
+    const akMet = ak ? ak.introduced.join(' ') : 'none yet';
+    const akSteady = ak ? ak.introduced.filter((id) => ak.items[id].step === 2).join(' ') || 'none yet' : 'none yet';
     root.innerHTML = `<div class="panel" role="dialog" aria-label="Grown-ups corner" data-testid="parent-panel">
       <h2>Grown-ups corner</h2>
       <p class="note" data-testid="parent-note">${esc(note)}</p>
@@ -83,7 +86,7 @@ export function openParent(root, ctx) {
         <button class="small" data-act="rec">Record</button>
         ${keys.has(l) ? '<button class="small" data-act="play">Play</button><button class="small" data-act="del">Delete</button>' : '<span class="note">none</span>'}</div>`).join('')}</div>
       <h3>What she has met</h3>
-      <p class="note">Sounds met: ${esc(met)}<br>Sounds steady: ${esc(steady)}<br>Stickers: ${ctx.progress.stickers.length}</p>
+      <p class="note">Sounds met: ${esc(met)}<br>Sounds steady: ${esc(steady)}<br>Aksharas met: ${esc(akMet)}<br>Aksharas steady: ${esc(akSteady)}<br>Stickers: ${ctx.progress.stickers.length}</p>
       <div class="row"><button class="small" id="p-wake">Wake the island</button>
       <button class="small" id="p-reset">Reset her progress</button></div>
       <p><button class="small primary" id="p-save">Save and close</button></p></div>`;

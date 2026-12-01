@@ -1,6 +1,11 @@
 import { STROKES } from '../data/phonics.js';
+import { AKSHAR_STROKES } from '../data/akshar-strokes.js';
 
 const TOLERANCE = 0.17; // fraction of the box; generous for small fingers
+// Devanagari strokes sit closer together (body strokes sit under the top line), so a wide
+// tolerance would let a scribble near one stroke count for its neighbours.
+const TOLERANCE_AKSHAR = 0.11;
+const strokesOf = (letter) => STROKES[letter] ?? AKSHAR_STROKES[letter];
 const NEEDED = 0.85;
 
 function resample(stroke, step = 0.04) {
@@ -15,14 +20,15 @@ function resample(stroke, step = 0.04) {
 }
 
 export function guidePoints(letter) {
-  return STROKES[letter].flatMap((s) => resample(s));
+  return strokesOf(letter).flatMap((s) => resample(s));
 }
 
 // Share of the guide the finger path came near (0..1).
 export function coverage(letter, fingerPoints) {
   const guide = guidePoints(letter);
   if (!guide.length || !fingerPoints.length) return 0;
-  const hit = guide.filter(([gx, gy]) => fingerPoints.some(([fx, fy]) => Math.hypot(fx - gx, fy - gy) <= TOLERANCE));
+  const tolerance = STROKES[letter] ? TOLERANCE : TOLERANCE_AKSHAR;
+  const hit = guide.filter(([gx, gy]) => fingerPoints.some(([fx, fy]) => Math.hypot(fx - gx, fy - gy) <= tolerance));
   return hit.length / guide.length;
 }
 export const isTraced = (letter, finger) => coverage(letter, finger) >= NEEDED;
@@ -53,7 +59,7 @@ export function mountTrace(host, letter, onDone) {
     g.lineCap = g.lineJoin = 'round';
     g.strokeStyle = '#e6d5f7';
     g.lineWidth = size * 0.1;
-    for (const s of STROKES[letter]) {
+    for (const s of strokesOf(letter)) {
       g.beginPath();
       s.forEach((p, i) => { const [x, y] = px(p); i ? g.lineTo(x, y) : g.moveTo(x, y); });
       g.stroke();
@@ -62,7 +68,7 @@ export function mountTrace(host, letter, onDone) {
     g.font = `700 ${size * 0.07}px Andika, sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    STROKES[letter].forEach((s, i) => {
+    strokesOf(letter).forEach((s, i) => {
       const [x, y] = px(s[0]);
       g.fillStyle = '#ff8fb1';
       g.beginPath(); g.arc(x, y, size * 0.05, 0, 7); g.fill();

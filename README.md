@@ -1,8 +1,14 @@
 # Mithu's Island
 
 A calm, pressure-free 3D island for a UKG child, built with plain JavaScript, three.js 0.187 and Vite.
-A unicorn guide, Mithu, speaks every prompt. Piece A, the **Sound Garden** (English phonics), is built;
-Akshar Pond (Hindi) and Counting Farm (maths) show a sleeping friend until they land.
+A unicorn guide, Mithu, speaks every prompt. The **Sound Garden** (English phonics) and **Akshar Pond**
+(Hindi) are built; Counting Farm (maths) shows a sleeping friend until it lands.
+
+Akshar Pond teaches the 13 स्वर, then the 33 व्यंजन and क्ष त्र ज्ञ श्र. She can catch a letter, find the
+picture that starts with a letter (कमल for क), trace it (top line last), join letters into two-letter words
+(जल, घर, नल, फल, कप, बस; they wake after 12 steady aksharas) and read आ matra words (राजा, गाना, पापा; they wake
+after 4 steady two-letter words). Mithu speaks Hindi when the device has a Hindi voice, otherwise roman names in
+English.
 
 ```
 npm install
@@ -33,9 +39,9 @@ cache on the next launch. Progress, settings and recordings stay in that browser
 ## Layout
 
 - `src/engine/` adaptive practice, round, progress store, settings, wind-down (pure, unit tested; shared by later play spots)
-- `src/data/` phonics content and Mithu's words (English and Hindi)
+- `src/data/` phonics and akshar content, tracing strokes and Mithu's words (English and Hindi)
 - `src/world/` three.js island, unicorn guide and choice cards
-- `src/activities/` finger tracing
+- `src/activities/` finger tracing and the Akshar Pond prompts
 - `src/audio/` device voices and parent-recorded clips (IndexedDB)
 - `src/ui/parent.js` the grown-up corner (gate, settings, recorder, reset)
 
@@ -44,3 +50,11 @@ cache on the next launch. Progress, settings and recordings stay in that browser
 Device voices only. Device voices cannot say a pure "sss", so until a parent records the sound in the
 grown-up corner Mithu says "s, as in sun". Missing voices are named in the corner with how to add them.
 Fonts (Andika, Noto Sans Devanagari, OFL-1.1) are bundled.
+
+## Akshar tracing guides
+
+`src/data/akshar-strokes.js` is generated: `node tools/make-akshar-strokes.mjs` thins the bundled Noto Sans
+Devanagari glyphs to strokes (top line last) and `node tools/strokes-sheet.mjs out.png` draws them over the font
+for a look. Pass `FIT=<file>` to both.
+
+`npm run e2e` serves on port 4173; set `E2E_PORT` when something else holds it.

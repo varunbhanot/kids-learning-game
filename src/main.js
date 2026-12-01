@@ -16,6 +16,8 @@ import { listClipKeys } from './audio/clips.js';
 import { mountTrace } from './activities/trace.js';
 import { openParent } from './ui/parent.js';
 import { registerOffline } from './pwa.js';
+import { AKSHAR_ORDER } from './data/akshar.js';
+import { POND_KINDS, pondPrompt, pondOpen, joinWords, matraWords } from './activities/pond.js';
 
 registerOffline();
 
@@ -32,7 +34,9 @@ const refreshClips = async () => { clipKeys = new Set(await listClipKeys()); };
 refreshClips();
 
 // Hindi prompts need an on-device Hindi voice; until one exists Mithu speaks English so she hears every prompt.
-const lang = () => (settings.language === 'hi' && voiceStatus().hi ? 'hi' : 'en');
+// In Akshar Pond Mithu speaks Hindi whenever the device has a Hindi voice; the parent setting covers the rest.
+const inPond = () => screen === 'pond' || POND_KINDS.some((k) => screen === `activity:${k}`);
+const lang = () => ((settings.language === 'hi' || inPond()) && voiceStatus().hi ? 'hi' : 'en');
 const tx = () => t(lang());
 const order = () => (settings.order === 'abc' ? ABC_ORDER : JOLLY_ORDER);
 const phonics = () => subjectOf(progress, 'phonics', order());
@@ -64,7 +68,7 @@ function leave() {
   stopSpeaking();
   world.setTalking(false);
   world.clearStage();
-  hide('menu', 'trace', 'sticker', 'say', 'back', 'home', 'spots');
+  hide('menu', 'trace', 'sticker', 'say', 'back', 'home', 'spots', 'wordbar');
 }
 
 const pick = (label, icon, id, cls = '') => `<button class="pick ${cls}" id="${id}" aria-label="${label}"><span class="icon">${icon}</span><span>${label}</span></button>`;
@@ -84,6 +88,7 @@ function showIsland() {
 function goSpot(name) {
   if (wind.asleep) return showSleep();
   if (name === 'garden') return showGardenMenu();
+  if (name === 'pond') return showPondMenu();
   leave();
   screen = name;
   world.flyTo(name);
@@ -109,6 +114,25 @@ function showGardenMenu() {
   $('act-trace').onclick = () => startActivity('trace');
   show('menu', 'home');
   talk([{ text: tx().gardenWelcome, lang: lang() }]);
+}
+
+function showPondMenu() {
+  leave();
+  screen = 'pond';
+  world.flyTo('pond');
+  const open = pondOpen(progress);
+  const door = (label, icon, id, isOpen) => pick(label, isOpen ? icon : '🌱', id, isOpen ? '' : 'asleep');
+  $('menu').innerHTML =
+    pick('Catch the letter', '🪷', 'act-catch') + pick('First sound', '🔎', 'act-first') +
+    door('Join letters', '🔗', 'act-join', open.join) + door('Aa words', '📖', 'act-matra', open.matra) +
+    pick('Trace', '✏️', 'act-htrace');
+  $('act-catch').onclick = () => startActivity('catch');
+  $('act-first').onclick = () => startActivity('first');
+  $('act-join').onclick = () => (open.join ? startActivity('join') : talk([{ text: tx().friendSleeping, lang: lang() }]));
+  $('act-matra').onclick = () => (open.matra ? startActivity('matra') : talk([{ text: tx().friendSleeping, lang: lang() }]));
+  $('act-htrace').onclick = () => startActivity('htrace');
+  show('menu', 'home');
+  talk([{ text: tx().pondWelcome, lang: lang() }]);
 }
 
 // ---- activities ---------------------------------------------------------
@@ -137,11 +161,39 @@ function startActivity(kind) {
   screen = `activity:${kind}`;
   markPlaying(wind);
   show('home', 'back', 'say');
+  const pond = POND_KINDS.includes(kind);
+  $('back').textContent = pond ? '🪷' : '🌼';
+  $('back').setAttribute('aria-label', pond ? 'Back to the pond' : 'Back to the garden');
   nextPrompt(kind, run);
+}
+
+async function nextPondPrompt(activity, id) {
+  if (!alive(id)) return;
+  busy = true;
+  const p = pondPrompt(activity, {
+    akshar: subjectInfo('akshar').sub,
+    join: activity === 'join' ? subjectInfo('join').sub : null,
+    matra: activity === 'matra' ? subjectInfo('matra').sub : null,
+    hi: !!voiceStatus().hi,
+  });
+  if (p.wordBar) { $('wordbar').textContent = p.wordBar; show('wordbar'); } else hide('wordbar');
+  if (p.kind === 'htrace') {
+    screen = 'activity:htrace';
+    current = { kind: p.kind, activity, target: p.target, locked: false, parts: p.parts, subjectName: p.subjectName };
+    show('trace');
+    traceHandle = mountTrace($('trace'), p.target, () => onTraceDone(id, p.target));
+    await talk(p.parts);
+    return;
+  }
+  current = { kind: p.kind, activity, round: createRound(p.target, p.cards.map((c) => c.id)), parts: p.parts, locked: true, target: p.target, subjectName: p.subjectName, wordBar: p.wordBar ?? null };
+  world.showCards(p.cards);
+  await talk(p.parts);
+  if (alive(id) && current) current.locked = false;
 }
 
 async function nextPrompt(activity, id) {
   if (!alive(id)) return;
+  if (POND_KINDS.includes(activity)) return nextPondPrompt(activity, id);
   let kind = activity;
   busy = true;
   const sub = phonics();
@@ -194,9 +246,18 @@ async function onTraceDone(id, letter) {
 }
 
 // Finish: save, maybe a sticker, maybe sunset, then the next prompt.
+function subjectInfo(name) {
+  if (name === 'blend') { const ids = blendEligible(); return { sub: subjectOf(progress, 'blend', ids), ids }; }
+  if (name === 'akshar') return { sub: subjectOf(progress, 'akshar', AKSHAR_ORDER), ids: AKSHAR_ORDER };
+  if (name === 'join' || name === 'matra') {
+    const ids = (name === 'join' ? joinWords(progress) : matraWords(progress)).map((w) => w.word);
+    return { sub: subjectOf(progress, name, ids), ids };
+  }
+  return { sub: phonics(), ids: order() };
+}
 function recordAnswer(subject, target, misses) {
-  const blend = subject === 'blend';
-  recordPrompt(blend ? blendSubject().s : phonics(), target, misses, blend ? blendEligible() : order());
+  const { sub, ids } = subjectInfo(subject);
+  recordPrompt(sub, target, misses, ids);
   persist();
 }
 
@@ -303,7 +364,7 @@ function repeat() {
 }
 $('say').onclick = repeat;
 $('home').onclick = showIsland;
-$('back').onclick = showGardenMenu;
+$('back').onclick = () => (inPond() ? showPondMenu() : showGardenMenu());
 $('grownup').onclick = () => {
   stopSpeaking();
   openParent($('parent'), {
@@ -323,7 +384,7 @@ Promise.all([document.fonts.load('700 40px Andika'), document.fonts.load('700 40
 if (new URLSearchParams(location.search).has('hooks')) {
   // Read-only view for the browser journey; no way to answer for her.
   window.__mithu = {
-    state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [] }),
+    state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, kind: current?.kind ?? null, word: current?.wordBar ?? null, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [], aksharIntroduced: progress.subjects.akshar?.introduced ?? [] }),
     card: (cardId) => world.cardScreen(cardId),
     spoken: () => spoken().slice(),
     stickerSprites: () => world.stickerCount,
