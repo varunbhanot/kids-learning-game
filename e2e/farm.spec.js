@@ -200,7 +200,10 @@ test('leaving and re-entering Birds fly while birds are leaving keeps all three 
   await enterFarm(page);
   await page.click('#farm-take');
   await page.waitForFunction(() => window.__mithu.spoken().some((x) => x.includes('flies away'))); // the last bird is on its way
-  // From here speech takes a minute, so the new prompt never reaches its own flight during the test.
+  // Let the 20 ms stand-in line end so the first flight really starts before Back is tapped.
+  await page.waitForTimeout(300);
+  // Speech now lasts 60 s, but voice.js ends a line at its guard (1.5 s plus 120 ms a character), so the new
+  // prompt's own bird starts flying about 9 s after re-entry; the check at 6 s falls before that flight.
   await page.evaluate(() => { window.__speechMs = 60_000; });
   await page.click('#back');
   await page.click('#farm-take');
