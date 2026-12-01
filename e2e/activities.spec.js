@@ -2,10 +2,10 @@ import { test, expect } from '@playwright/test';
 import { state, openGame, waitPrompt, answerRight, drawLetter, openParentCorner } from './helpers.js';
 import { JOLLY_ORDER } from '../src/data/phonics.js';
 
-// Fifteen steady sounds and two stickers, saved the way the game saves them.
-function seedProgress(page) {
+// Fifteen introduced sounds, `steady` of them steady, and two stickers, saved the way the game saves them.
+function seedProgress(page, steady = 15) {
   const introduced = JOLLY_ORDER.slice(0, 15);
-  const items = Object.fromEntries(introduced.map((id) => [id, { step: 2, seen: 4, right: 4, missed: 0 }]));
+  const items = Object.fromEntries(introduced.map((id, i) => [id, { step: i < steady ? 2 : 1, seen: 4, right: 4, missed: 0 }]));
   const progress = { version: 1, subjects: { phonics: { introduced, items, cycle: [], missStreak: 0, completed: 40, lastId: null } }, stickers: ['🦄', '🌈'], sinceSticker: 0 };
   return page.addInitScript((p) => localStorage.setItem('mithu.progress.v1', JSON.stringify(p)), progress);
 }
@@ -21,6 +21,8 @@ test('I spy plays one prompt and Home leaves', async ({ page }) => {
   await page.click('#spot-garden');
   await page.click('#act-ispy');
   await waitPrompt(page);
+  const said = await page.evaluate(() => window.__mithu.spoken());
+  expect(said.join(' ')).toContain('I spy with my little eye');
   await answerRight(page);
   await goHome(page);
 });
@@ -48,12 +50,19 @@ test('tracing plays one prompt, and Home, Back and the grown-up button stay reac
   await goHome(page);
 });
 
-test('the blend train is asleep at first and opens after 12 steady sounds', async ({ page }) => {
+test('the blend train is asleep for a new player and tapping it does nothing', async ({ page }) => {
   await openGame(page);
   await page.click('#spot-garden');
   await expect(page.locator('#act-blend')).toHaveClass(/asleep/);
   await page.click('#act-blend');
   expect((await state(page)).screen).toBe('garden');
+});
+
+test('with 11 steady sounds out of 15 the blend train is still asleep', async ({ page }) => {
+  await seedProgress(page, 11);
+  await openGame(page);
+  await page.click('#spot-garden');
+  await expect(page.locator('#act-blend')).toHaveClass(/asleep/);
 });
 
 test('with 12 steady sounds the blend train plays a prompt and Home leaves', async ({ page }) => {
