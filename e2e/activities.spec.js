@@ -66,7 +66,7 @@ test('with 11 steady sounds out of 15 the blend train is still asleep', async ({
 });
 
 test('with 12 steady sounds the blend train plays a prompt and Home leaves', async ({ page }) => {
-  await seedProgress(page);
+  await seedProgress(page, 12);
   await openGame(page);
   await page.click('#spot-garden');
   await expect(page.locator('#act-blend')).not.toHaveClass(/asleep/);
