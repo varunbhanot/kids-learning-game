@@ -107,3 +107,50 @@ test('Hindi mode says the sound line in three parts', async ({ page }) => {
   expect(said[i - 1]).toHaveLength(1);
   expect(said[i + 1]).toMatch(/^[a-z]{3,}$/);
 });
+
+// Intent: the captain's choice - the blend train says the word before she picks only until every
+// sound of that word is recorded; then Mithu says the sounds and names the word after her right tap.
+async function recordAllLetters(page) {
+  await page.evaluate(async (letters) => {
+    const db = await new Promise((res) => {
+      const req = indexedDB.open('mithu-clips', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('clips');
+      req.onsuccess = () => res(req.result);
+    });
+    await new Promise((res) => {
+      const tx = db.transaction('clips', 'readwrite');
+      letters.forEach((l) => tx.objectStore('clips').put(new Blob([new Uint8Array(64)], { type: 'audio/webm' }), l));
+      tx.oncomplete = res;
+    });
+  }, JOLLY_ORDER);
+  await openParentCorner(page);
+  await page.click('#p-save');
+}
+
+const wordEntries = (said) => said.filter((x) => /^[a-z]{3}$/.test(x));
+
+test('blend train says the word first while its sounds are not recorded', async ({ page }) => {
+  await seedProgress(page);
+  await openGame(page);
+  await page.click('#spot-garden');
+  await page.click('#act-blend');
+  await waitPrompt(page);
+  const { target } = await state(page);
+  expect(wordEntries(await page.evaluate(() => window.__mithu.spoken()))).toContain(target);
+});
+
+test('blend train keeps the word back until after the right tap once sounds are recorded', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = function () { setTimeout(() => this.onended?.(), 10); return Promise.resolve(); };
+  });
+  await seedProgress(page);
+  await openGame(page);
+  await recordAllLetters(page);
+  await page.click('#spot-garden');
+  await page.click('#act-blend');
+  await waitPrompt(page);
+  const { target } = await state(page);
+  expect(wordEntries(await page.evaluate(() => window.__mithu.spoken()))).not.toContain(target);
+  await answerRight(page);
+  await expect.poll(async () => wordEntries(await page.evaluate(() => window.__mithu.spoken()))).toContain(target);
+});

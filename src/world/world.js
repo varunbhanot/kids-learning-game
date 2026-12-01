@@ -189,7 +189,6 @@ export function createWorld(canvas) {
   let look = shots.island.look.clone();
   camera.position.copy(shots.island.pos);
   camera.lookAt(look);
-  let shotName = 'island';
 
   function tween(duration, step, done) {
     if (reduceMotion()) { step(1); done?.(); return; }
@@ -197,7 +196,6 @@ export function createWorld(canvas) {
   }
 
   function flyTo(name) {
-    shotName = name;
     const from = camera.position.clone();
     const fromLook = look.clone();
     const to = shots[name];
@@ -242,6 +240,9 @@ export function createWorld(canvas) {
       if (i >= 0) interactive.splice(i, 1);
       c.mesh.material.map?.dispose();
       c.mesh.material.dispose();
+      c.mesh.geometry.dispose();
+      c.halo.geometry.dispose();
+      c.halo.material.dispose();
     }
     cards = [];
   }
@@ -306,7 +307,6 @@ export function createWorld(canvas) {
   let nightTarget = 0;
   function setNight(on) { nightTarget = on ? 1 : 0; }
   function setTalking(on) { talking = on; }
-  function nudgeMithu() { tween(0.5, (k) => { mithu.position.y = 0.2 + Math.sin(k * Math.PI) * 0.6; }); }
 
   // Taps
   const ray = new THREE.Raycaster();
@@ -327,8 +327,6 @@ export function createWorld(canvas) {
     return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
   };
   const cardScreen = (id) => { const c = cardById(id); return c ? screenOf(c.mesh) : null; };
-  const spotScreen = (name) => screenOf(interactive.find((o) => o.userData.spot === name));
-  const mithuScreen = () => screenOf(mithu.userData.hit);
 
   function frame(dt) {
     clock.t += dt;
@@ -385,7 +383,7 @@ export function createWorld(canvas) {
 
   return {
     flyTo, showCards,
-    clearStage, wiggle, bloom, glow, addSticker, clearStickers, setNight, setTalking, nudgeMithu, pick,
-    cardScreen, spotScreen, mithuScreen, get shot() { return shotName; }, get stickerCount() { return stickerGroup.children.length; }, get cardCount() { return cards.length; },
+    clearStage, wiggle, bloom, glow, addSticker, clearStickers, setNight, setTalking, pick,
+    cardScreen, get stickerCount() { return stickerGroup.children.length; },
   };
 }

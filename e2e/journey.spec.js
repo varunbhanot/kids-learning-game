@@ -27,7 +27,7 @@ test('Sound Garden journey: play, sticker, gate, wind-down, offline after load',
   await shot(page, 'miss-wiggle');
   await waitPrompt(page);
   const wrongTwo = (await state(page)).options.filter((o) => o !== first.target)[1];
-  await tapCardById(page, wrongTwo);
+  await tapCard(page, wrongTwo);
   await expect.poll(async () => (await state(page)).misses).toBe(2);
   await page.waitForTimeout(800);
   await shot(page, 'glow-after-two');
@@ -83,4 +83,3 @@ test('Sound Garden journey: play, sticker, gate, wind-down, offline after load',
   fs.writeFileSync(`${process.env.EVIDENCE ?? '/tmp'}/requests.log`, requests.join('\n'));
 });
 
-async function tapCardById(page, id) { await tapCard(page, id); }

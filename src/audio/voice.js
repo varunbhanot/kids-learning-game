@@ -21,7 +21,7 @@ export function findVoice(lang) {
 
 export function voiceStatus() {
   refresh();
-  return { available: !!synth, en: findVoice('en'), hi: findVoice('hi'), enIN: voices.some((v) => v.lang.toLowerCase().replace('_', '-') === 'en-in') };
+  return { available: !!synth, en: findVoice('en'), hi: findVoice('hi') };
 }
 
 let current = { cancel: null };

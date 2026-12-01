@@ -42,7 +42,6 @@ let screen = 'island';
 let run = 0; // bumped on every navigation so late async steps stop themselves
 let busy = false; // a prompt is open or being wrapped up
 let current = null; // { round, parts, kind, locked }
-let lastParts = [];
 let traceHandle = null;
 const alive = (id) => id === run;
 
@@ -50,7 +49,6 @@ function hide(...ids) { ids.forEach((i) => $(i).classList.add('hidden')); }
 function show(...ids) { ids.forEach((i) => $(i).classList.remove('hidden')); }
 
 function talk(parts) {
-  lastParts = parts;
   return say(parts, { onStart: () => world.setTalking(true), onEnd: () => world.setTalking(false) });
 }
 
@@ -88,7 +86,7 @@ function goSpot(name) {
   const id = run;
   world.flyTo(name);
   show('home');
-  talk([{ text: tx().friendSleeping, lang: lang() }]).then(() => alive(id));
+  talk([{ text: tx().friendSleeping, lang: lang() }]);
 }
 
 function gardenOpen() {
@@ -109,7 +107,7 @@ function showGardenMenu() {
   $('act-blend').onclick = () => (open.blend ? startActivity('blend') : talk([{ text: tx().friendSleeping, lang: lang() }]));
   $('act-trace').onclick = () => startActivity('trace');
   show('menu', 'home');
-  talk([{ text: tx().gardenWelcome, lang: lang() }]).then(() => alive(id));
+  talk([{ text: tx().gardenWelcome, lang: lang() }]);
 }
 
 // ---- activities ---------------------------------------------------------
@@ -126,9 +124,9 @@ function blendSubject() {
 // "s, as in sun": letter and word go to the English voice, the joining word to the Hindi one.
 function soundParts(letter) {
   const word = exampleWord(letter);
-  if (clipKeys.has(letter)) return [{ clip: letter, fallback: t('en').soundAs(letter, word) }];
-  if (lang() === 'hi') return [{ text: letter, lang: 'en' }, { text: 'जैसे', lang: 'hi' }, { text: word, lang: 'en' }];
-  return [{ text: t('en').soundAs(letter, word), lang: 'en' }];
+  if (clipKeys.has(letter)) return [{ clip: letter, fallback: `${letter}, ${t('en').soundJoin} ${word}` }];
+  if (lang() === 'hi') return [{ text: letter, lang: 'en' }, { text: t('hi').soundJoin, lang: 'hi' }, { text: word, lang: 'en' }];
+  return [{ text: `${letter}, ${t('en').soundJoin} ${word}`, lang: 'en' }];
 }
 const letterPart = (letter) => (clipKeys.has(letter) ? { clip: letter, fallback: letter } : { text: letter, lang: 'en' });
 
@@ -148,6 +146,7 @@ async function nextPrompt(activity, id) {
   const sub = phonics();
   const phase = tx();
   let target, parts, cards, subjectName = 'phonics';
+  let wordAfter = false;
   const next = pickNext(sub);
   target = next.id;
   if (kind === 'ispy' && !FIRST_SOUND_WORDS[target]) kind = 'pop'; // x has no picture word
@@ -165,18 +164,22 @@ async function nextPrompt(activity, id) {
     target = pickNext(s).id;
     const ids = choicesFor(s, target, 3);
     cards = ids.map((w, i) => ({ id: w, icon: BLEND_WORDS.find((b) => b.word === w).icon, petal: PETALS[i % PETALS.length] }));
-    parts = [...[...target].flatMap((l) => [letterPart(l)]), { text: target, lang: 'en' }, { text: phase.blendTail, lang: lang() }];
+    // The captain's choice: say the word first only until every one of its sounds is recorded,
+    // so blending is real once a grown-up has recorded them; the word then comes in the cheer.
+    const recorded = [...target].every((l) => clipKeys.has(l));
+    wordAfter = recorded;
+    parts = [...[...target].map(letterPart), ...(recorded ? [] : [{ text: target, lang: 'en' }]), { text: phase.blendTail, lang: lang() }];
   } else {
     const letter = target;
     screen = 'activity:trace';
     parts = [{ text: phase.traceAsk, lang: lang() }, ...soundParts(letter)];
-    current = { kind, activity, target: letter, trace: true, locked: false, parts, subjectName };
+    current = { kind, activity, target: letter, locked: false, parts, subjectName };
     $('trace').classList.remove('hidden');
     traceHandle = mountTrace($('trace'), letter, () => onTraceDone(id, letter));
     await talk(parts);
     return;
   }
-  current = { kind, activity, round: createRound(target, cards.map((c) => c.id)), parts, locked: true, target, subjectName };
+  current = { kind, activity, round: createRound(target, cards.map((c) => c.id)), parts, locked: true, target, subjectName, wordAfter };
   world.showCards(cards);
   await talk(parts);
   if (alive(id) && current) current.locked = false;
@@ -186,17 +189,19 @@ async function onTraceDone(id, letter) {
   if (!alive(id) || !current || current.locked) return;
   current.locked = true;
   await talk([{ text: rand(tx().cheer), lang: lang() }]);
-  await finishPrompt(id, null);
+  await finishPrompt(id);
 }
 
 // Finish: save, maybe a sticker, maybe sunset, then the next prompt.
-async function finishPrompt(id, record) {
+function recordAnswer(subject, target, misses) {
+  const blend = subject === 'blend';
+  recordPrompt(blend ? blendSubject().s : phonics(), target, misses, blend ? blendEligible() : order());
+  persist();
+}
+
+async function finishPrompt(id) {
   if (!alive(id)) return;
   const kind = current.activity;
-  if (record) {
-    const s = record.subject === 'blend' ? blendSubject().s : phonics();
-    recordPrompt(s, record.target, record.misses, record.subject === 'blend' ? blendEligible() : order());
-  }
   const sticker = countPrompt(progress);
   persist();
   if (sticker) await chooseSticker(id);
@@ -218,7 +223,11 @@ function onCard(cardId) {
   if (r.result === 'right') {
     current.locked = true;
     world.bloom(cardId);
-    talk([{ text: rand(tx().cheer), lang: lang() }]).then(() => finishPrompt(id, { target: current.target, misses: r.misses, subject: current.subjectName }));
+    // Credit is recorded now, so leaving during the cheer does not lose it.
+    recordAnswer(current.subjectName, current.target, r.misses);
+    const cheer = [{ text: rand(tx().cheer), lang: lang() }];
+    if (current.wordAfter) cheer.unshift({ text: current.target, lang: 'en' });
+    talk(cheer).then(() => finishPrompt(id));
   } else if (r.result === 'miss') {
     world.wiggle(cardId);
     const parts = [{ text: tx().tryAgain, lang: lang() }, ...current.parts];
@@ -315,7 +324,6 @@ if (new URLSearchParams(location.search).has('hooks')) {
   window.__mithu = {
     state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [] }),
     card: (cardId) => world.cardScreen(cardId),
-    spot: (n) => world.spotScreen(n),
     spoken: () => spoken().slice(),
     stickerSprites: () => world.stickerCount,
     settings: () => ({ ...settings }),

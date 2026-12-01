@@ -16,4 +16,3 @@ export function tap(round, id) {
   return { result: 'miss', misses: round.misses, glow: round.misses >= GLOW_AFTER_MISSES };
 }
 
-export const shouldGlow = (round) => round.misses >= GLOW_AFTER_MISSES;

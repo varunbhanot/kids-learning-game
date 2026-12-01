@@ -13,9 +13,8 @@ export const STRINGS = {
     stickerAsk: 'Choose a sticker for your island!',
     stickerPlaced: 'It looks lovely on the island.',
     sunset: (n) => `The sun is going to sleep, and so am I. Goodnight${n ? ' ' + n : ''}. See you soon!`,
-    sleeping: 'Shh, the island is sleeping. See you soon!',
     friendSleeping: 'My friend is still sleeping. Come back soon!',
-    soundAs: (l, w) => `${l}, as in ${w}`,
+    soundJoin: 'as in',
   },
   hi: {
     hello: (n) => (n ? `नमस्ते ${n}! मैं मिठू हूँ। चलो कहाँ खेलें?` : 'नमस्ते! मैं मिठू हूँ। चलो कहाँ खेलें?'),
@@ -30,9 +29,8 @@ export const STRINGS = {
     stickerAsk: 'अपने द्वीप के लिए स्टिकर चुनो!',
     stickerPlaced: 'द्वीप पर यह बहुत सुंदर लग रहा है।',
     sunset: (n) => `सूरज सोने जा रहा है, और मैं भी। शुभ रात्रि${n ? ' ' + n : ''}। फिर मिलेंगे!`,
-    sleeping: 'श्श, द्वीप सो रहा है। फिर मिलेंगे!',
     friendSleeping: 'मेरा दोस्त अभी सो रहा है। जल्दी लौटना!',
-    soundAs: (l, w) => `${l}, जैसे ${w}`,
+    soundJoin: 'जैसे',
   },
 };
 export const t = (lang) => STRINGS[lang] ?? STRINGS.en;

@@ -95,5 +95,5 @@ export function mountTrace(host, letter, onDone) {
   };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
-  return { stop: () => cancelAnimationFrame(raf), canvas, size, pad, span, unit: toUnit };
+  return { stop: () => cancelAnimationFrame(raf), canvas, size, pad, span };
 }
