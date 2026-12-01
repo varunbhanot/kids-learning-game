@@ -11,6 +11,7 @@ test('parent corner names a missing voice and a recorded sound replaces the spok
   await openGame(page);
   await openParentCorner(page);
   await expect(page.locator('[data-testid=voice-help]').first()).toContainText('Manage Voices');
+  await expect(page.locator('[data-testid=parent-panel]')).toContainText('No on-device Hindi voice was found');
   for (const l of ['s', 'a', 't']) {
     await page.locator(`.clip[data-letter=${l}] [data-act=rec]`).click();
     await expect(page.locator('[data-testid=parent-note]')).toContainText(`Saved the sound for ${l}`, { timeout: 10_000 });
