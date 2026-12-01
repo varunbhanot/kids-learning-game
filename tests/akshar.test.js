@@ -61,7 +61,6 @@ describe('tracing guides match the letters', () => {
     expect(dots('ङ')[0][0][0]).toBeGreaterThan(0.7);
   });
   it('the अ family has the upper curve of अ, not only its lower bowl', () => {
-    // the right edge of अ's upper curve, away from the top line and the crossbar
     // the first stroke is an arc at least 0.2 wide whose lowest point sits well above the bowl's
     const upper = (a) => {
       const [arc, bowl] = AKSHAR_STROKES[a];

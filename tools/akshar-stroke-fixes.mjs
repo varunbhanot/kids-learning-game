@@ -1,5 +1,6 @@
 // Hand corrections the font skeleton cannot make: the thick upper curve of अ, the dots and
-// marks above the line (अं, अः, ङ, ओ, औ) and the tail of ई. Coordinates are in the same
+// marks above the line (अं, अः, ङ, ओ, औ), the tail of ई, and HAND_BODY, the whole body drawn by
+// hand for letters whose loops, bowls or tails the skeleton drops. Coordinates are in the same
 // 0..1 frame the generator gives each akshar; they were read off tools/strokes-sheet.mjs.
 const px = (list) => list.map(([x, y]) => [Math.round((x / 450) * 100) / 100, Math.round((y / 450) * 100) / 100]);
 const dot = ([x, y]) => [[Math.round((x - 0.015) * 100) / 100, y], [Math.round((x + 0.015) * 100) / 100, y]];
