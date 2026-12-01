@@ -18,7 +18,7 @@ export default defineConfig({
     video: process.env.EVIDENCE ? { mode: 'on', size: { width: 1180, height: 820 } } : 'off',
   },
   webServer: {
-    command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
+    command: `${process.env.SKIP_BUILD ? '' : 'npm run build && '}npx vite preview --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     // The build can take far longer than two minutes on a busy computer.
