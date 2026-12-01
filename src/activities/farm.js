@@ -145,7 +145,7 @@ const builders = {
     const size = Math.min(76, (c.w - 100) / n);
     const x = (i) => c.w / 2 + (i - (n - 1) / 2) * (size + 6);
     const beads = q.seq.map((b, i) => ({ id: `p${i}`, icon: b, bare: true, still: true, at: at(x(i), 190, size) }));
-    const slot = { id: 'slot', icon: '❓', bare: true, still: true, at: at(x(q.seq.length), 190, size) };
+    const slot = { id: 'slot', icon: '❔', bare: true, still: true, at: at(x(q.seq.length), 190, size) };
     const choices = q.choices.map((b, i) => ({ id: b, icon: b, petal: PETALS[i % PETALS.length] }));
     const ask = [part(c.T.farm.pattern, c.lang)];
     return roundSpec(kind, q.answer, [...beads, slot, ...choices], q.choices, ask);
