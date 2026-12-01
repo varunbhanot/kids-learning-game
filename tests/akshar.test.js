@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SWAR, CONJUNCTS, VYANJAN_ORDER, AKSHAR_ORDER, AKSHAR, JOIN_WORDS, MATRA_WORDS, eligibleWords } from '../src/data/akshar.js';
+import { SWAR, CONJUNCTS, VYANJAN_ORDER, AKSHAR_ORDER, AKSHAR, JOIN_WORDS, MATRA_WORDS, eligibleWords, soundsAlike } from '../src/data/akshar.js';
 import { AKSHAR_STROKES } from '../src/data/akshar-strokes.js';
 import { guidePoints, isTraced, coverage } from '../src/activities/trace.js';
 import { createSubject, recordPrompt, STEADY } from '../src/engine/adaptive.js';
@@ -45,6 +45,34 @@ describe('akshar content', () => {
     expect(syllables('जल')).toEqual(['ज', 'ल']);
     expect(syllables('राजा')).toEqual(['रा', 'जा']);
     expect(syllables('पापा')).toEqual(['पा', 'पा']);
+  });
+});
+
+// Intent: review finding - the guide must draw the letter, dots included, and number nothing but real strokes.
+describe('tracing guides match the letters', () => {
+  const near = (a, [x, y], d = 0.04) => guidePoints(a).some(([gx, gy]) => Math.hypot(gx - x, gy - y) <= d);
+  const dots = (a) => AKSHAR_STROKES[a].slice(0, -1).filter((s) => s.length === 2 && Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) < 0.05);
+  it('अं has its dot above the stem, अः its two dots, ङ its dot', () => {
+    expect(dots('अं')).toHaveLength(1);
+    expect(dots('अं')[0][0][1]).toBeLessThan(0.25);
+    expect(dots('अः')).toHaveLength(2);
+    expect(dots('अः')[1][0][1]).toBeGreaterThan(dots('अः')[0][0][1]);
+    expect(dots('ङ')).toHaveLength(1);
+    expect(dots('ङ')[0][0][0]).toBeGreaterThan(0.7);
+  });
+  it('the अ family has the upper curve of अ, not only its lower bowl', () => {
+    // the right edge of अ's upper curve, away from the top line and the crossbar
+    expect(near('अ', [0.52, 0.3], 0.03)).toBe(true);
+  });
+  it('no stroke other than the top line lies along the top line', () => {
+    for (const a of AKSHAR_ORDER) {
+      const strokes = AKSHAR_STROKES[a];
+      const topY = strokes.at(-1)[0][1];
+      for (const s of strokes.slice(0, -1)) {
+        const along = s.every(([, y]) => Math.abs(y - topY) <= 0.07) && Math.hypot(s.at(-1)[0] - s[0][0], s.at(-1)[1] - s[0][1]) >= 0.05;
+        expect(along, `${a} ${JSON.stringify(s)}`).toBe(false);
+      }
+    }
   });
 });
 
@@ -145,5 +173,45 @@ describe('what wakes up in the pond', () => {
     const s = createSubject(AKSHAR_ORDER);
     recordPrompt(s, 'अ', 0, AKSHAR_ORDER);
     expect(s.items['अ'].step).toBe(1);
+  });
+});
+
+// Intent: review finding - a tap that is right by ear must never count as a miss.
+describe('sound-alike aksharas', () => {
+  const all = createSubject(AKSHAR_ORDER);
+  all.introduced = AKSHAR_ORDER.slice();
+  for (const id of AKSHAR_ORDER) all.items[id] ??= { step: 1, seen: 0, right: 0, missed: 0 };
+  it('with a Hindi voice, अ and अं, श and ष, र and ऋ are alike', () => {
+    for (const [a, b] of [['अ', 'अं'], ['श', 'ष'], ['र', 'ऋ']]) expect(soundsAlike(a, b, true)).toBe(true);
+    expect(soundsAlike('अ', 'आ', true)).toBe(false);
+  });
+  it('without one, letters that share a roman name are alike', () => {
+    for (const [a, b] of [['ट', 'त'], ['ठ', 'थ'], ['ड', 'द'], ['ढ', 'ध'], ['श', 'ष']]) expect(soundsAlike(a, b, false)).toBe(true);
+  });
+  it('no prompt offers an alike distractor, over every target and both voices', () => {
+    for (const hi of [true, false]) for (const kind of ['catch', 'first']) for (let seed = 1; seed <= 150; seed++) {
+      const p = pondPrompt(kind, { akshar: all, hi, rng: lcg(seed) });
+      for (const c of p.cards) if (c.id !== p.target) expect(soundsAlike(c.id, p.target, hi), `${p.target} vs ${c.id}`).toBe(false);
+    }
+  });
+});
+
+// Intent: review finding - 'X से word' is said only when the word starts with X; recorded clips replace the voice.
+describe('what Mithu says for an akshar', () => {
+  const only = (ids) => { const s = createSubject(ids); s.introduced = ids.slice(); return s; };
+  it('says ङ alone, since पतङ्ग does not start with it, and प with its word', () => {
+    const ng = pondPrompt('catch', { akshar: only(['ङ']), hi: true });
+    expect(ng.parts.map((x) => x.text)).toContain('ङ');
+    expect(ng.parts.map((x) => x.text).join(' ')).not.toContain('से पतङ्ग');
+    const trace = pondPrompt('htrace', { akshar: only(['ङ']), hi: true });
+    expect(trace.parts.map((x) => x.text)).toContain('ङ');
+    const pa = pondPrompt('htrace', { akshar: only(['प']), hi: true });
+    expect(pa.parts.map((x) => x.text)).toContain('प से पतंग');
+  });
+  it('plays a recorded clip for the akshar, with the voice as its fallback', () => {
+    const p = pondPrompt('catch', { akshar: only(['क']), hi: true, clips: new Set(['क']) });
+    expect(p.parts[1]).toMatchObject({ clip: 'क', fallback: 'क', fallbackLang: 'hi' });
+    const q = pondPrompt('first', { akshar: only(['क']), hi: false, clips: new Set(['क']) });
+    expect(q.parts[1]).toMatchObject({ clip: 'क', fallback: 'ka', fallbackLang: 'en' });
   });
 });

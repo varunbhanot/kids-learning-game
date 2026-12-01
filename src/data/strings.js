@@ -15,7 +15,6 @@ export const STRINGS = {
     sunset: (n) => `The sun is going to sleep, and so am I. Goodnight${n ? ' ' + n : ''}. See you soon!`,
     friendSleeping: 'My friend is still sleeping. Come back soon!',
     soundJoin: 'as in',
-    joinTail: 'Which one is it?',
     fromWord: 'as in',
     pondWelcome: 'Welcome to Akshar Pond!',
     catchAsk: 'Which letter is',

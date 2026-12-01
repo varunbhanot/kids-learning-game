@@ -55,3 +55,12 @@ export const MATRA_WORDS = [
 ];
 
 export const eligibleWords = (words, met) => words.filter((x) => x.letters.every((l) => met.has(l)));
+
+// Aksharas a Hindi voice says almost alike; a prompt never offers one as the other's distractor.
+const ALIKE = [['अ', 'अं'], ['श', 'ष'], ['र', 'ऋ']];
+// Without a Hindi voice Mithu reads the roman name, so letters sharing one (ta for ट and त) sound the same.
+export function soundsAlike(a, b, hindiVoice) {
+  if (a === b) return true;
+  if (hindiVoice) return ALIKE.some((g) => g.includes(a) && g.includes(b));
+  return AKSHAR[a].r === AKSHAR[b].r;
+}

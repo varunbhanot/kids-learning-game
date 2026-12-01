@@ -39,3 +39,4 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 #ui > #parent { z-index: 10; }
 #wordbar { position: absolute; left: 50%; top: max(112px, calc(env(safe-area-inset-top) + 98px)); transform: translateX(-50%); padding: 6px 34px 14px; border-radius: 32px; background: var(--cream); box-shadow: 0 5px 0 #e6b8f0, 0 10px 20px #0002; font-family: "Noto Sans Devanagari", "Andika", sans-serif; font-weight: 700; font-size: 4.4rem; line-height: 1.5; pointer-events: none; white-space: nowrap; }
+.panel [lang=hi] { font-family: "Noto Sans Devanagari", "Andika", sans-serif; }

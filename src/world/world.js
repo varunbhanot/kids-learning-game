@@ -104,11 +104,14 @@ export function createWorld(canvas) {
   scene.add(garden);
   spotHit('garden', SPOTS.garden.pos, 3.2);
 
-  const sleeper = (parent, emoji) => {
+  const emojiSprite = (parent, emoji) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(emoji, 128), transparent: true }));
     s.scale.set(1.4, 1.4, 1);
     s.position.y = 1.1;
     parent.add(s);
+  };
+  const sleeper = (parent, emoji) => {
+    emojiSprite(parent, emoji);
     const z = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('💤', 128), transparent: true }));
     z.scale.set(0.8, 0.8, 1);
     z.position.set(0.8, 2.0, 0);
@@ -125,7 +128,7 @@ export function createWorld(canvas) {
     pad.position.set(x, 0.45, z);
     pond.add(pad);
   }
-  sleeper(pond, '🧚').visible = false; // the pond fairy is awake now; only the farm friend still sleeps
+  emojiSprite(pond, '🧚'); // the pond fairy is awake; only the farm friend still sleeps
   scene.add(pond);
   spotHit('pond', SPOTS.pond.pos, 3.2);
 

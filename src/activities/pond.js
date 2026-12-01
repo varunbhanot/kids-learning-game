@@ -1,4 +1,4 @@
-import { AKSHAR, JOIN_WORDS, MATRA_WORDS, eligibleWords } from '../data/akshar.js';
+import { AKSHAR, JOIN_WORDS, MATRA_WORDS, eligibleWords, soundsAlike } from '../data/akshar.js';
 import { t } from '../data/strings.js';
 import { pickNext, choicesFor, steadyCount } from '../engine/adaptive.js';
 import { DEVANAGARI } from '../world/textures.js';
@@ -30,7 +30,7 @@ const cardOf = (items, build) => items.map((x, i) => ({ ...build(x), petal: PETA
 
 // One prompt of a pond activity. `subjects` are { akshar, join, matra } progress subjects, `hi`
 // says an on-device Hindi voice exists. Returns the target, the cards and what Mithu says.
-export function pondPrompt(kind, { akshar, join, matra, hi, rng = Math.random }) {
+export function pondPrompt(kind, { akshar, join, matra, hi, clips = null, rng = Math.random }) {
   const lang = hi ? 'hi' : 'en';
   const tx = t(lang);
   if (kind === 'join' || kind === 'matra') {
@@ -49,23 +49,37 @@ export function pondPrompt(kind, { akshar, join, matra, hi, rng = Math.random })
   }
   const target = pickNext(akshar, rng).id;
   const row = AKSHAR[target];
-  const say = (text, roman) => (hi ? { text, lang } : { text: roman, lang });
+  // A recorded clip of the akshar replaces the device voice; the voice is the fallback.
+  const said = (withWord) => {
+    const en = { text: withWord && row.first ? `${row.r}, ${t('en').fromWord} ${row.wr}` : row.r, lang: 'en' };
+    const hiText = withWord && row.first ? `${target} ${tx.fromWord} ${row.word}` : target;
+    const voice = hi ? { text: hiText, lang } : en;
+    if (!clips?.has(target)) return [voice];
+    const clip = { clip: target, fallback: hi ? target : row.r, fallbackLang: lang };
+    return withWord && row.first ? [clip, hi ? { text: `${tx.fromWord} ${row.word}`, lang } : { text: `${t('en').fromWord} ${row.wr}`, lang }] : [clip];
+  };
+  // distractors never sound like the target, or a tap that is right by ear would count as a miss
+  const apart = (l) => !soundsAlike(l, target, hi);
+  const pickCards = (allowed) => {
+    const strict = choicesFor(akshar, target, 3, rng, (l) => allowed(l) && apart(l));
+    return strict.length === 3 ? strict : choicesFor(akshar, target, 3, rng, allowed);
+  };
   if (kind === 'first' && row.first) {
-    const ids = choicesFor(akshar, target, 3, rng, (l) => AKSHAR[l].first);
+    const ids = pickCards((l) => AKSHAR[l].first);
     return {
       kind, subjectName: 'akshar', target,
       cards: cardOf(ids, (id) => ({ id, icon: AKSHAR[id].icon })),
-      parts: [{ text: tx.firstAsk, lang }, say(target, row.r)],
+      parts: [{ text: tx.firstAsk, lang }, ...said(false)],
     };
   }
   if (kind === 'htrace') {
-    return { kind, subjectName: 'akshar', target, cards: [], parts: [{ text: tx.pondTraceAsk, lang }, say(`${target} ${tx.fromWord} ${row.word}`, `${row.r}, ${t('en').fromWord} ${row.wr}`)] };
+    return { kind, subjectName: 'akshar', target, cards: [], parts: [{ text: tx.pondTraceAsk, lang }, ...said(true)] };
   }
   // catch the letter; also the stand-in when the target has no first-sound picture
-  const ids = choicesFor(akshar, target, 3, rng);
+  const ids = pickCards(() => true);
   return {
     kind: 'catch', subjectName: 'akshar', target,
     cards: cardOf(ids, (id) => ({ id, text: id, font: DEVANAGARI })),
-    parts: [{ text: tx.catchAsk, lang }, say(`${target} ${tx.fromWord} ${row.word}`, `${row.r}, ${t('en').fromWord} ${row.wr}`)],
+    parts: [{ text: tx.catchAsk, lang }, ...said(true)],
   };
 }

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { state, openGame, waitPrompt, answerRight, answerWrong, playOnePrompt, pickSticker, drawLetter, tapCard } from './helpers.js';
+import { state, openGame, waitPrompt, answerRight, answerWrong, playOnePrompt, pickSticker, drawLetter, tapCard, openParentCorner } from './helpers.js';
 import { AKSHAR_ORDER, JOIN_WORDS } from '../src/data/akshar.js';
 import fs from 'node:fs';
 
@@ -105,7 +105,10 @@ test('first sound shows three pictures and Home leaves', async ({ page }) => {
   await waitPrompt(page);
   await shot(page, 'pond-first');
   const s = await state(page);
+  expect(s.kind).toBe('first');
   expect(s.options).toHaveLength(3);
+  const said = await page.evaluate(() => window.__mithu.spoken());
+  expect(said).toContain(s.target);
   await answerRight(page);
   await goHome(page);
 });
@@ -188,16 +191,38 @@ test('tracing an akshar with a finger completes it', async ({ page }) => {
   await goHome(page);
 });
 
-test('half a traced akshar does not finish the prompt', async ({ page }) => {
+test('half a traced akshar does not finish the prompt, the whole one does', async ({ page }) => {
   await openGame(page);
   await enter(page, 'htrace');
-  await page.waitForFunction(() => window.__mithu.traceBox());
-  const box = await page.evaluate(() => window.__mithu.traceBox());
-  const { rect } = box;
-  await page.mouse.move(rect.left + rect.width * 0.2, rect.top + rect.height * 0.9);
-  await page.mouse.down();
-  await page.mouse.move(rect.left + rect.width * 0.3, rect.top + rect.height * 0.9);
-  await page.mouse.up();
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => window.__mithu.traceBox() && window.__mithu.state().locked === false);
+  const letter = await page.evaluate(() => window.__mithu.traceTarget());
+  await drawLetter(page, letter, 0.5);
+  await page.waitForTimeout(300);
+  // acceptance locks the prompt at once, so an unlocked prompt means the half trace was refused
+  expect((await state(page)).locked).toBe(false);
   expect((await state(page)).sinceSticker).toBe(0);
+  await drawLetter(page, letter);
+  await expect.poll(async () => (await state(page)).locked, { timeout: 5000 }).toBe(true);
+});
+
+// Intent: approved plan - the grown-up corner records the Hindi akshar and the pond plays the recording.
+test('a recorded akshar is played in the pond instead of the voice', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = function () { setTimeout(() => this.onended?.(), 10); return Promise.resolve(); };
+  });
+  await hindiVoice(page);
+  await openGame(page);
+  await openParentCorner(page);
+  await page.locator('.clip[data-letter="अ"] [data-act=rec]').click();
+  await expect(page.locator('[data-testid=parent-note]')).toContainText('Saved the sound for अ', { timeout: 10_000 });
+  await expect(page.locator('.clip[data-letter="अ"] [data-act=play]')).toBeVisible();
+  for (const l of ['आ', 'इ']) {
+    await page.locator(`.clip[data-letter="${l}"] [data-act=rec]`).click();
+    await expect(page.locator('[data-testid=parent-note]')).toContainText(`Saved the sound for ${l}`, { timeout: 10_000 });
+  }
+  await page.click('#p-save');
+  await enter(page, 'catch');
+  await waitPrompt(page);
+  const said = await page.evaluate(() => window.__mithu.spoken());
+  expect(said.some((x) => x.startsWith('[clip:'))).toBe(true);
 });

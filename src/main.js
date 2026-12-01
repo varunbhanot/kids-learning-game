@@ -140,11 +140,6 @@ function blendEligible() {
   const met = new Set(phonics().introduced);
   return BLEND_WORDS.filter((w) => [...w.word].every((l) => met.has(l))).map((w) => w.word);
 }
-function blendSubject() {
-  const eligible = blendEligible();
-  const s = subjectOf(progress, 'blend', eligible);
-  return { s, eligible };
-}
 
 // "s, as in sun": letter and word go to the English voice, the joining word to the Hindi one.
 function soundParts(letter) {
@@ -175,6 +170,7 @@ async function nextPondPrompt(activity, id) {
     join: activity === 'join' ? subjectInfo('join').sub : null,
     matra: activity === 'matra' ? subjectInfo('matra').sub : null,
     hi: !!voiceStatus().hi,
+    clips: clipKeys,
   });
   if (p.wordBar) { $('wordbar').textContent = p.wordBar; show('wordbar'); } else hide('wordbar');
   if (p.kind === 'htrace') {
@@ -212,7 +208,7 @@ async function nextPrompt(activity, id) {
     cards = ids.map((l, i) => ({ id: l, icon: FIRST_SOUND_WORDS[l].icon, petal: PETALS[i % PETALS.length] }));
     parts = [{ text: phase.ispyAsk, lang: lang() }, letterPart(target)];
   } else if (kind === 'blend') {
-    const { s } = blendSubject();
+    const s = subjectInfo('blend').sub;
     subjectName = 'blend';
     target = pickNext(s).id;
     const ids = choicesFor(s, target, 3);

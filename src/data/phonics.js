@@ -42,12 +42,12 @@ export const BLEND_WORDS = [
 
 // Stroke guides for tracing, lowercase, in a 0..1 box (y down). Hand-made
 // polylines; tracing accepts a finger path that comes near them.
-export const arc = (cx, cy, rx, ry, a0, a1, n = 14) =>
+const arc = (cx, cy, rx, ry, a0, a1, n = 14) =>
   Array.from({ length: n + 1 }, (_, i) => {
     const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180;
     return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
   });
-export const circle = (cx, cy, r) => arc(cx, cy, r, r, -40, 320, 20);
+const circle = (cx, cy, r) => arc(cx, cy, r, r, -40, 320, 20);
 export const STROKES = {
   a: [circle(0.45, 0.62, 0.24), [[0.69, 0.4], [0.69, 0.88]]],
   b: [[[0.28, 0.1], [0.28, 0.88]], arc(0.5, 0.64, 0.24, 0.24, 180, 540, 20)],
