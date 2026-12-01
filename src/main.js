@@ -15,6 +15,9 @@ import { say, stopSpeaking, spoken, voiceStatus } from './audio/voice.js';
 import { listClipKeys } from './audio/clips.js';
 import { mountTrace } from './activities/trace.js';
 import { openParent } from './ui/parent.js';
+import { registerOffline } from './pwa.js';
+
+registerOffline();
 
 const $ = (id) => document.getElementById(id);
 const PETALS = ['#ffb3d9', '#c9b3ff', '#b3e6ff', '#ffe0a8', '#b9f0b0'];

@@ -20,6 +20,16 @@ answered. She chooses where to play. Play winds down gently at the length a pare
 or off). Practice adapts out of sight: 7 of 10 prompts are things she knows, and a new letter joins when 4 of
 5 current ones are steady. Nothing leaves the device.
 
+## Publishing and installing
+
+`.github/workflows/pages.yml` publishes `dist/` to GitHub Pages on every push to `main`, after the unit tests and
+`node scripts/check-public.mjs dist`, which fails if a file carries an email address, a home-folder path, a recording
+or a saved progress file. In the repository settings, set Pages source to GitHub Actions once.
+
+On the tablet, open the address once while online, then use Share, Add to Home Screen (Safari) or Install app (Chrome).
+A service worker caches every built file, so the game then plays with no network. A new publish replaces the
+cache on the next launch. Progress, settings and recordings stay in that browser only.
+
 ## Layout
 
 - `src/engine/` adaptive practice, round, progress store, settings, wind-down (pure, unit tested; shared by later play spots)
