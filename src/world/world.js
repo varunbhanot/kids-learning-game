@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildUnicorn } from './unicorn.js';
 import { cardTexture, emojiTexture } from './textures.js';
+import { cardPx as choiceCardPx } from './layout.js';
 
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.9, ...extra });
 const reduceMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -217,7 +218,7 @@ export function createWorld(canvas) {
     camera.updateProjectionMatrix();
     const dist = 6;
     const visH = 2 * dist * Math.tan((camera.fov * Math.PI) / 360);
-    const cardPx = Math.max(96, Math.min(w / 3.5, h * 0.3, 240));
+    const cardPx = choiceCardPx(w, h);
     const cardWorld = (cardPx / h) * visH;
     const rowCards = cards.filter((c) => !c.at);
     const n = rowCards.length;
@@ -280,9 +281,6 @@ export function createWorld(canvas) {
     c.halo.geometry.dispose();
     c.halo.material.dispose();
   }
-  function removeCards(ids) {
-    cards = cards.filter((c) => (ids.includes(c.id) ? (disposeCard(c), false) : true));
-  }
   // Slides a card to a new place; the frame loop eases it there.
   function moveCard(id, at) {
     const c = cardById(id);
@@ -290,9 +288,15 @@ export function createWorld(canvas) {
     c.at = at;
     layoutStage();
   }
+  // The card objects are captured now: if the stage is cleared and refilled before the flight ends,
+  // cards of the new prompt that share these ids must stay.
   function flyAway(ids) {
-    ids.forEach((id) => moveCard(id, { x: 0.75, y: 0.75, size: 0.05 }));
-    tween(1.2, () => {}, () => removeCards(ids));
+    const gone = cards.filter((c) => ids.includes(c.id));
+    gone.forEach((c) => moveCard(c.id, { x: 0.75, y: 0.75, size: 0.05 }));
+    tween(1.2, () => {}, () => {
+      gone.filter((c) => cards.includes(c)).forEach(disposeCard);
+      cards = cards.filter((c) => !gone.includes(c));
+    });
   }
   const cardById = (id) => cards.find((c) => c.id === id);
   const wiggle = (id) => { const c = cardById(id); if (c) c.wiggleT = 0; };
@@ -356,6 +360,7 @@ export function createWorld(canvas) {
     const v = obj.getWorldPosition(new THREE.Vector3()).project(camera);
     return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
   };
+  const cardIds = () => cards.map((c) => c.id);
   const cardScreen = (id) => { const c = cardById(id); return c ? screenOf(c.mesh) : null; };
 
   function frame(dt) {
@@ -415,6 +420,6 @@ export function createWorld(canvas) {
   return {
     flyTo, showCards, addCards, moveCard, flyAway,
     clearStage, wiggle, bloom, glow, addSticker, clearStickers, setNight, setTalking, pick,
-    cardScreen, get stickerCount() { return stickerGroup.children.length; },
+    cardScreen, cardIds, get stickerCount() { return stickerGroup.children.length; },
   };
 }

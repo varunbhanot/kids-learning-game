@@ -146,11 +146,11 @@ describe('the number range the grown-up sets', () => {
     }
   });
 
-  it('the cap is a saved setting that only accepts the offered values and defaults to 20', () => {
+  it('the cap is a saved setting that only accepts the offered values and defaults to 100', () => {
     const store = (v) => ({ getItem: () => JSON.stringify(v) });
-    expect(loadSettings(store({})).numberCap).toBe(20);
+    expect(loadSettings(store({})).numberCap).toBe(100);
     expect(loadSettings(store({ numberCap: 10 })).numberCap).toBe(10);
-    expect(loadSettings(store({ numberCap: 7 })).numberCap).toBe(20);
+    expect(loadSettings(store({ numberCap: 7 })).numberCap).toBe(100);
   });
 });
 

@@ -1,0 +1,95 @@
+import { describe, it, expect } from 'vitest';
+import { buildFarmPrompt, feedLayout } from '../src/activities/farm.js';
+import { farmOrder, FARM_KINDS } from '../src/engine/numeracy.js';
+import { rowRects, MIN_TAP } from '../src/world/layout.js';
+import { STRINGS } from '../src/data/strings.js';
+
+// Intent: approved plan - "a tablet or phone" and "tap targets are at least 72 CSS pixels":
+// nothing in a farm prompt may leave the screen, cover a button, overlap another thing, or be too small to tap.
+// [width, height, how many bananas feeding can ask for on this screen]; landscape phones are short.
+const SCREENS = [[1180, 820, 20], [820, 1180, 20], [1024, 768, 20], [768, 1024, 20], [844, 390, 7], [390, 844, 20], [667, 375, 5], [375, 667, 15]];
+
+function lcg(seed = 5) {
+  let s = seed;
+  return () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
+}
+const only = (id) => ({ introduced: [id], items: { [id]: { step: 0, seen: 0, right: 0, missed: 0 } }, cycle: [], missStreak: 0, completed: 0, lastId: null });
+
+// Everything a prompt puts on screen at any moment: its cards, the cards added later, and where bananas are given.
+function rectsOf(spec, w, h) {
+  const all = [...spec.cards, ...spec.script.flatMap((s) => s.add ?? [])];
+  const rows = rowRects(all.filter((c) => !c.at).length, w, h);
+  let row = 0;
+  const rects = all.map((c) => {
+    if (!c.at) return { id: c.id, still: false, ...rows[row++] };
+    return { id: c.id, still: !!c.still, x: (c.at.x + 0.5) * w, y: (0.5 - c.at.y) * h, size: c.at.size * Math.min(w, h) };
+  });
+  for (const [i, g] of (spec.layout?.given ?? []).entries()) rects.push({ id: `given${i}`, still: true, ...g });
+  return rects;
+}
+const box = (r) => ({ l: r.x - r.size / 2, r: r.x + r.size / 2, t: r.y - r.size / 2, b: r.y + r.size / 2 });
+const hit = (a, b) => a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1;
+
+function problems(spec, w, h) {
+  const rects = rectsOf(spec, w, h);
+  const buttons = [{ l: 0, r: 210, t: 0, b: 98 }, { l: w - 110, r: w, t: 0, b: 98 }, { l: w - 60, r: w, t: h - 60, b: h }];
+  const out = [];
+  rects.forEach((r, i) => {
+    const b = box(r);
+    if (b.l < -1 || b.t < -1 || b.r > w + 1 || b.b > h + 1) out.push(`${r.id} leaves the screen`);
+    if (buttons.some((x) => hit(b, x))) out.push(`${r.id} covers a button`);
+    if (!r.still && r.size < MIN_TAP - 0.5) out.push(`${r.id} is ${Math.round(r.size)}px`);
+    for (const o of rects.slice(i + 1)) if (hit(b, box(o))) out.push(`${r.id} overlaps ${o.id}`);
+  });
+  return out;
+}
+
+describe('farm layouts fit any tablet or phone', () => {
+  for (const [w, h, feedMax] of SCREENS) {
+    it(`${w}x${h}: every activity, every item, keeps things on screen, apart and tappable`, () => {
+      for (const kind of FARM_KINDS.filter((k) => k !== 'feed')) {
+        for (const id of farmOrder(kind, 100).slice(0, kind === 'numeral' ? 100 : 80)) {
+          for (let i = 0; i < 4; i++) {
+            const spec = buildFarmPrompt(kind, only(id), { lang: 'en', T: STRINGS.en, cap: 100, rng: lcg(i + 3), w, h });
+            expect(problems(spec, w, h), `${kind} ${id}`).toEqual([]);
+          }
+        }
+      }
+    });
+
+    it(`${w}x${h}: feeding keeps the bunny, tray and given bananas apart for every count the screen can hold`, () => {
+      const fitting = [];
+      for (let n = 1; n <= 20; n++) {
+        if (!feedLayout(n, w, h)) continue;
+        fitting.push(n);
+        const spec = buildFarmPrompt('feed', only(n), { lang: 'en', T: STRINGS.en, cap: 20, rng: lcg(1), w, h });
+        expect(spec.view().need).toBe(n);
+        expect(problems(spec, w, h), `feed ${n}`).toEqual([]);
+      }
+      expect(fitting).toEqual(Array.from({ length: feedMax }, (_, i) => i + 1));
+    });
+  }
+
+  it('feeding never asks for more bananas than the screen can lay out', () => {
+    const sub = { introduced: [3, 9, 20], items: Object.fromEntries([3, 9, 20].map((n) => [n, { step: 0, seen: 0, right: 0, missed: 0 }])), cycle: [], missStreak: 0, completed: 0, lastId: null };
+    for (let i = 0; i < 40; i++) {
+      const spec = buildFarmPrompt('feed', sub, { lang: 'en', T: STRINGS.en, cap: 20, rng: lcg(i), w: 844, h: 390 });
+      expect(feedLayout(spec.view().need, 844, 390)).not.toBeNull();
+    }
+  });
+});
+
+describe('Hindi sentences follow the count', () => {
+  const hi = STRINGS.hi.farm;
+  it('one duck, one bird and one banana use the singular, and two use the plural', () => {
+    expect(hi.ducksHere('एक', 1)).toBe('तालाब में एक बत्तख तैर रही है।');
+    expect(hi.ducksJoin('एक', 1)).toBe('एक और बत्तख खेलने आती है।');
+    expect(hi.birdsHere('एक', 1)).toBe('बाड़ पर एक चिड़िया बैठी है।');
+    expect(hi.birdsGo('एक', 1)).toBe('एक चिड़िया उड़ जाती है।');
+    expect(hi.feed('एक', 1)).toContain('एक केला दो');
+    expect(hi.feedThanks('एक', 1)).toBe('एक केला। वाह, धन्यवाद!');
+    expect(hi.ducksHere('दो', 2)).toBe('तालाब में दो बत्तखें तैर रही हैं।');
+    expect(hi.birdsGo('दो', 2)).toBe('दो चिड़ियाँ उड़ जाती हैं।');
+    expect(hi.feed('दो', 2)).toContain('दो केले दो');
+  });
+});

@@ -3,6 +3,7 @@
 import { pickNext } from '../engine/adaptive.js';
 import { createRound } from '../engine/round.js';
 import { numberWord } from '../data/numbers.js';
+import { topZone, TOP_BUTTONS, BOTTOM_MARGIN, MIN_TAP } from '../world/layout.js';
 import {
   numberChoices, comparePrompt, addPrompt, takePrompt, patternPrompt, shapePrompt, MAX_GROUP,
 } from '../engine/numeracy.js';
@@ -33,18 +34,64 @@ export function pickTarget(sub, rng, allowed = () => true) {
 const place = (w, h) => (x, y, size) => ({ x: x / w - 0.5, y: 0.5 - y / h, size: size / Math.min(w, h) });
 
 // A group of things in rows: ten-frame style up to 10 (rows of 5), two rows of 10 up to 20.
-function group(n, icon, { w, h, cx, top, idPrefix = 'g', size = 64 }) {
-  const at = place(w, h);
+// It is fitted into the band above the choice cards and `maxW` pixels wide, so it never reaches the buttons.
+function group(n, icon, c, { cx, maxW, idPrefix = 'g', size = 64 }) {
+  const at = place(c.w, c.h);
+  const zone = topZone(c.w, c.h);
   const cols = n <= 10 ? 5 : 10;
-  const cell = Math.min(size + 6, (w * 0.8) / cols);
-  const dim = Math.min(size, cell - 4);
+  const rows = Math.ceil(n / cols);
+  const cell = Math.min(size + 6, maxW / cols, (zone.bottom - zone.top) / rows);
+  const y0 = zone.top + ((zone.bottom - zone.top) - rows * cell) / 2 + cell / 2;
   return Array.from({ length: n }, (_, i) => {
     const r = Math.floor(i / cols);
-    const c = i % cols;
     const inRow = Math.min(cols, n - r * cols);
-    const x = cx + (c - (inRow - 1) / 2) * cell;
-    return { id: `${idPrefix}${i}`, icon, bare: true, still: true, at: at(x, top + r * cell, dim) };
+    const x = cx + ((i % cols) - (inRow - 1) / 2) * cell;
+    return { id: `${idPrefix}${i}`, icon, bare: true, still: true, at: at(x, y0 + r * cell, cell - 4) };
   });
+}
+
+// Largest square size (between min and max) at which `count` items fit a w by h area.
+function fitGrid(count, w, h, max, min) {
+  for (let size = max; size >= min; size -= 2) {
+    const cols = Math.floor(w / (size + 4));
+    if (cols > 0 && Math.ceil(count / cols) * (size + 4) <= h) return { size, cols };
+  }
+  return null;
+}
+
+// The feed layout for n bananas, or null when the screen is too small to keep every tap target at 72 px.
+// Wide screens put the bunny in a column on the left; tall ones put it above the tray. The bananas she
+// has given sit in the band between the buttons and the tray.
+export function feedLayout(n, w, h) {
+  const wide = w > h * 1.4;
+  for (const extra of [3, 1]) {
+    const total = n + extra;
+    const bunny = wide ? Math.max(MIN_TAP, Math.min(150, h * 0.2)) : 0;
+    const left = wide ? bunny + 36 : 20;
+    const trayW = w - left - 20;
+    const cols = Math.max(1, Math.min(total, h < 500 ? 11 : 8, Math.floor(trayW / 80)));
+    const cell = Math.min(100, trayW / cols);
+    const rows = Math.ceil(total / cols);
+    const trayTop = h - BOTTOM_MARGIN - rows * cell;
+    const bandH = trayTop - TOP_BUTTONS - 6;
+    if (cell * 0.92 < MIN_TAP || bandH < (wide ? 40 : MIN_TAP + 24)) continue;
+    const cx = left + trayW / 2;
+    const tray = Array.from({ length: total }, (_, i) => {
+      const inRow = Math.min(cols, total - Math.floor(i / cols) * cols);
+      return { x: cx + ((i % cols) - (inRow - 1) / 2) * cell, y: trayTop + cell / 2 + Math.floor(i / cols) * cell, size: Math.min(88, cell * 0.92) };
+    });
+    const bunnySize = wide ? bunny : Math.max(MIN_TAP, Math.min(150, bandH * 0.85));
+    const bunnyAt = wide ? { x: 20 + bunny / 2, y: (TOP_BUTTONS + h - BOTTOM_MARGIN) / 2, size: bunny } : { x: 20 + bunnySize / 2, y: TOP_BUTTONS + bandH / 2, size: bunnySize };
+    const givenLeft = wide ? left : bunnyAt.x + bunnySize / 2 + 16;
+    const fit = fitGrid(total, w - 20 - givenLeft, bandH, 56, 24);
+    if (!fit) continue;
+    const gCell = fit.size + 4;
+    const given = Array.from({ length: total }, (_, i) => ({
+      x: givenLeft + (i % fit.cols) * gCell + gCell / 2, y: TOP_BUTTONS + Math.floor(i / fit.cols) * gCell + gCell / 2, size: fit.size,
+    }));
+    return { total, tray, given, bunny: bunnyAt };
+  }
+  return null;
 }
 
 const numeralCards = (ids) => ids.map((n, i) => ({ id: String(n), text: String(n), petal: PETALS[i % PETALS.length] }));
@@ -53,26 +100,20 @@ const words = (n, lang) => numberWord(n, lang);
 
 const builders = {
   feed(sub, c) {
-    const n = pickTarget(sub, c.rng, (x) => x <= Math.min(c.cap, MAX_GROUP));
+    const n = pickTarget(sub, c.rng, (x) => x <= Math.min(c.cap, MAX_GROUP) && feedLayout(x, c.w, c.h));
     const at = place(c.w, c.h);
-    const cols = Math.max(4, Math.min(8, Math.floor((c.w - 40) / 100)));
-    const cell = Math.min(100, (c.w - 40) / cols);
-    const total = n + 3;
-    const rows = Math.ceil(total / cols);
-    const trayTop = c.h - 70 - rows * cell + cell / 2;
-    const traySpot = (i) => at(c.w / 2 + ((i % cols) - (Math.min(cols, total) - 1) / 2) * cell, trayTop + Math.floor(i / cols) * cell, Math.min(88, cell * 0.92));
-    const givenCols = Math.max(3, Math.min(10, Math.floor((c.w * 0.5) / 62)));
-    const givenSpot = (i) => at(c.w * 0.4 + (i % givenCols) * 62, 150 + Math.floor(i / givenCols) * 62, 56);
+    const lay = feedLayout(n, c.w, c.h) ?? feedLayout(1, c.w, c.h);
+    const spot = ({ x, y, size }) => at(x, y, size);
     const cards = [
-      { id: 'bunny', icon: '🐰', bare: true, at: at(c.w * 0.2, 215, 150) },
-      ...Array.from({ length: total }, (_, i) => ({ id: `b${i}`, icon: '🍌', bare: true, at: traySpot(i) })),
+      { id: 'bunny', icon: '🐰', bare: true, at: spot(lay.bunny) },
+      ...lay.tray.map((t, i) => ({ id: `b${i}`, icon: '🍌', bare: true, at: spot(t) })),
     ];
     const ask = [part(c.T.farm.feed(words(n, c.lang), n), c.lang)];
     const given = [];
     let misses = 0;
     return {
-      subjectId: n, target: n, cards, script: [{ say: ask }], parts: ask,
-      view: () => ({ need: n, given: given.length, tray: total, misses }),
+      subjectId: n, target: n, cards, script: [{ say: ask }], parts: ask, layout: lay,
+      view: () => ({ need: n, given: given.length, tray: lay.total, misses }),
       tap(id, api) {
         if (id === 'bunny') {
           if (given.length === n) {
@@ -80,13 +121,13 @@ const builders = {
           }
           misses += 1;
           api.world.wiggle('bunny');
-          given.splice(0).forEach((b) => api.world.moveCard(b, traySpot(Number(b.slice(1)))));
+          given.splice(0).forEach((b) => api.world.moveCard(b, spot(lay.tray[Number(b.slice(1))])));
           if (misses >= 2) for (let i = 0; i < n; i++) api.world.glow(`b${i}`);
           return api.say([part(c.T.tryAgain, c.lang), ...ask]);
         }
         if (id.startsWith('b') && !given.includes(id)) {
           given.push(id);
-          api.world.moveCard(id, givenSpot(given.length - 1));
+          api.world.moveCard(id, spot(lay.given[given.length - 1]));
           return api.say([part(words(given.length, c.lang), c.lang)]);
         }
         return undefined;
@@ -99,7 +140,7 @@ const builders = {
     const ids = numberChoices(n, 3, 1, Math.min(c.cap, Math.max(n + 2, 9)), c.rng);
     const withGroup = n <= MAX_GROUP;
     const ask = [part(withGroup ? c.T.farm.howMany : c.T.farm.findNumber(words(n, c.lang)), c.lang)];
-    const cards = [...(withGroup ? group(n, pickOne(FARM_ICONS, c.rng), { ...c, cx: c.w / 2, top: 150 }) : []), ...numeralCards(ids)];
+    const cards = [...(withGroup ? group(n, pickOne(FARM_ICONS, c.rng), c, { cx: c.w / 2, maxW: c.w * 0.9 }) : []), ...numeralCards(ids)];
     return roundSpec(n, String(n), cards, ids.map(String), ask);
   },
 
@@ -115,8 +156,8 @@ const builders = {
   add(sub, c) {
     const key = pickTarget(sub, c.rng);
     const q = addPrompt(key, c.rng);
-    const left = group(q.a, '🦆', { ...c, cx: c.w * 0.32, top: 170, idPrefix: 'd' });
-    const right = group(q.b, '🦆', { ...c, cx: c.w * 0.68, top: 170, idPrefix: 'e' });
+    const left = group(q.a, '🦆', c, { cx: c.w * 0.27, maxW: c.w * 0.44, idPrefix: 'd' });
+    const right = group(q.b, '🦆', c, { cx: c.w * 0.73, maxW: c.w * 0.44, idPrefix: 'e' });
     const here = [part(c.T.farm.ducksHere(words(q.a, c.lang), q.a), c.lang)];
     const join = [part(c.T.farm.ducksJoin(words(q.b, c.lang), q.b), c.lang), part(c.T.farm.ducksNow, c.lang)];
     return roundSpec(key, String(q.answer), [...left, ...numeralCards(q.choices)], q.choices.map(String), [...here, ...join], [
@@ -127,7 +168,7 @@ const builders = {
   take(sub, c) {
     const key = pickTarget(sub, c.rng);
     const q = takePrompt(key, c.rng);
-    const birds = group(q.a, '🐦', { ...c, cx: c.w / 2, top: 170, idPrefix: 'v' });
+    const birds = group(q.a, '🐦', c, { cx: c.w / 2, maxW: c.w * 0.9, idPrefix: 'v' });
     const here = [part(c.T.farm.birdsHere(words(q.a, c.lang), q.a), c.lang)];
     const go = [part(c.T.farm.birdsGo(words(q.b, c.lang), q.b), c.lang)];
     const left = [part(c.T.farm.birdsLeft, c.lang)];
@@ -142,10 +183,14 @@ const builders = {
     const q = patternPrompt(kind, c.rng);
     const at = place(c.w, c.h);
     const n = q.seq.length + 1;
-    const size = Math.min(76, (c.w - 100) / n);
-    const x = (i) => c.w / 2 + (i - (n - 1) / 2) * (size + 6);
-    const beads = q.seq.map((b, i) => ({ id: `p${i}`, icon: b, bare: true, still: true, at: at(x(i), 190, size) }));
-    const slot = { id: 'slot', icon: '❔', bare: true, still: true, at: at(x(q.seq.length), 190, size) };
+    const zone = topZone(c.w, c.h);
+    const lines = (c.w - 40) / n < 48 ? 2 : 1;
+    const perLine = Math.ceil(n / lines);
+    const size = Math.min(76, (c.w - 40) / perLine - 6, ((zone.bottom - zone.top) / lines) - 6);
+    const spot = (i) => at(c.w / 2 + ((i % perLine) - (Math.min(perLine, n - Math.floor(i / perLine) * perLine) - 1) / 2) * (size + 6),
+      zone.top + ((zone.bottom - zone.top) / lines) * (Math.floor(i / perLine) + 0.5), size);
+    const beads = q.seq.map((b, i) => ({ id: `p${i}`, icon: b, bare: true, still: true, at: spot(i) }));
+    const slot = { id: 'slot', icon: '❔', bare: true, still: true, at: spot(q.seq.length) };
     const choices = q.choices.map((b, i) => ({ id: b, icon: b, petal: PETALS[i % PETALS.length] }));
     const ask = [part(c.T.farm.pattern, c.lang)];
     return roundSpec(kind, q.answer, [...beads, slot, ...choices], q.choices, ask);
@@ -155,10 +200,14 @@ const builders = {
     const kind = pickTarget(sub, c.rng);
     const q = shapePrompt(kind, sub.introduced, c.rng);
     const at = place(c.w, c.h);
-    const cell = Math.min((c.w - 80) / 3, (c.h - 260) / 2, 200);
+    // 6 tiles in the grid (2, 3 or 6 columns) that gives the biggest cells between the buttons and the corner.
+    const availH = c.h - TOP_BUTTONS - BOTTOM_MARGIN;
+    const grid = [2, 3, 6].map((cols) => ({ cols, cell: Math.min((c.w - 40) / cols, availH / Math.ceil(6 / cols), 200) })).sort((a, b) => b.cell - a.cell)[0];
+    const rows = Math.ceil(6 / grid.cols);
     const cards = q.tiles.map((t, i) => ({
       id: t.id, shape: { kind: t.kind, turn: t.turn }, bare: true,
-      at: at(c.w / 2 + ((i % 3) - 1) * cell, c.h * 0.5 + 40 + (Math.floor(i / 3) - 0.5) * cell, cell * 0.92 * t.scale),
+      at: at(c.w / 2 + ((i % grid.cols) - (grid.cols - 1) / 2) * grid.cell, TOP_BUTTONS + (availH - rows * grid.cell) / 2 + grid.cell / 2 + Math.floor(i / grid.cols) * grid.cell,
+        Math.min(grid.cell, Math.max(MIN_TAP, grid.cell * 0.92 * t.scale))),
     }));
     const ask = [part(c.T.farm.shape(c.T.farm.shapeNames[kind]), c.lang)];
     const found = new Set();

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
-import { state, openGame, waitPrompt, answerRight, answerWrong, tapCard } from './helpers.js';
+import { state, openGame, waitPrompt, answerRight, answerWrong, tapCard, enterActivity, playOnePrompt, pickSticker, openParentCorner } from './helpers.js';
 
 const shot = async (page, name) => {
   // cards grow in over about a second; wait so the picture shows them whole
@@ -44,6 +44,11 @@ test('Counting Farm journey: all seven activities, misses stay gentle, progress 
   await openGame(page);
   await page.waitForTimeout(1000);
   const afterLoad = requests.length;
+  // one Sound Garden prompt first: the sticker count runs across both play spots
+  await enterActivity(page, 'pop');
+  await playOnePrompt(page);
+  await page.click('#home');
+  await expect.poll(async () => (await state(page)).screen).toBe('island');
   await enterFarm(page);
   await shot(page, 'farm-menu');
   await expect(page.locator('#menu button')).toHaveCount(7);
@@ -88,18 +93,19 @@ test('Counting Farm journey: all seven activities, misses stay gentle, progress 
   const said = await page.evaluate(() => window.__mithu.spoken());
   expect(said).toContain('one');
 
-  // seven prompts finished: one sticker after the fifth, and each activity is saved
+  // one garden and seven farm prompts: one sticker after the fifth, 3 prompts into the next five
   const after = await state(page);
   expect(after.stickers).toBe(1);
-  expect(after.sinceSticker).toBe(2);
+  expect(after.sinceSticker).toBe(3);
   const saved = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mithu.progress.v1')).subjects).sort());
-  expect(saved).toEqual(farmKinds.map((k) => `farm:${k}`).sort());
+  expect(saved).toEqual([...farmKinds.map((k) => `farm:${k}`), 'phonics'].sort());
 
-  // reload keeps the farm progress
+  // after a reload the game reads its saved progress back: the sticker and the count toward the next one
   await page.reload();
   await expect.poll(async () => (await state(page)).screen).toBe('island');
-  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('mithu.progress.v1')).subjects['farm:numeral'].items);
-  expect(Object.keys(kept).length).toBeGreaterThanOrEqual(3);
+  const reread = await state(page);
+  expect(reread.stickers).toBe(1);
+  expect(reread.sinceSticker).toBe(3);
 
   const origin = new URL(page.url()).origin;
   expect(requests.slice(afterLoad).filter((u) => !u.startsWith(origin))).toEqual([]);
@@ -107,14 +113,31 @@ test('Counting Farm journey: all seven activities, misses stay gentle, progress 
   fs.writeFileSync(`${process.env.EVIDENCE ?? '/tmp'}/farm-requests.log`, requests.join('\n'));
 });
 
+// A subject she has met only `id` of, saved the way the game saves it.
+const seedOnly = (kind, id) => ({ introduced: [id], items: { [id]: { step: 1, seen: 3, right: 2, missed: 1 } }, cycle: [], missStreak: 0, completed: 3, lastId: null, kind });
+function seed(page, subjects, settings = { playMinutes: 0 }, language) {
+  return page.addInitScript(([subs, sett]) => {
+    localStorage.setItem('mithu.progress.v1', JSON.stringify({ version: 1, subjects: subs, stickers: [], sinceSticker: 0 }));
+    localStorage.setItem('mithu.settings.v1', JSON.stringify(sett));
+  }, [subjects, { ...settings, ...(language ? { language } : {}) }]);
+}
+// A computer with an on-device voice for each language; speech is logged and ends at once.
+const fastVoices = (page) => page.addInitScript(() => {
+  speechSynthesis.getVoices = () => [{ name: 'Local Hindi', lang: 'hi-IN', localService: true }, { name: 'Local English', lang: 'en-IN', localService: true }];
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  speechSynthesis.speak = (u) => setTimeout(() => u.onend?.(), 20);
+});
+
 // Intent: approved piece C - "the parent corner can cap" the number range; numbers she met beyond it never come back.
-test('a number range of 10 keeps every numeral card at 10 or below, even when she once met 50', async ({ page }) => {
+test('a number range of 10 set in the grown-up corner keeps every numeral card at 10 or below, even when she once met 50', async ({ page }) => {
   const sub = { introduced: [1, 2, 3, 50, 99], items: Object.fromEntries([1, 2, 3, 50, 99].map((n) => [n, { step: 1, seen: 3, right: 2, missed: 1 }])), cycle: [], missStreak: 0, completed: 9, lastId: null };
-  await page.addInitScript((s) => {
-    localStorage.setItem('mithu.progress.v1', JSON.stringify({ version: 1, subjects: { 'farm:numeral': s }, stickers: [], sinceSticker: 0 }));
-    localStorage.setItem('mithu.settings.v1', JSON.stringify({ playMinutes: 0, numberCap: 10 }));
-  }, sub);
+  await seed(page, { 'farm:numeral': sub });
   await openGame(page);
+  expect((await page.evaluate(() => window.__mithu.settings())).numberCap).toBe(100);
+  await openParentCorner(page);
+  await page.selectOption('#p-cap', '10');
+  await page.click('#p-save');
+  expect((await page.evaluate(() => window.__mithu.settings())).numberCap).toBe(10);
   await enterFarm(page);
   await page.click('#farm-numeral');
   for (let i = 0; i < 6; i++) {
@@ -125,4 +148,62 @@ test('a number range of 10 keeps every numeral card at 10 or below, even when sh
     await page.waitForFunction((b) => window.__mithu.state().sinceSticker !== b, s.sinceSticker, { timeout: 30_000 });
     if (await page.locator('#sticker:not(.hidden) button').count()) await page.locator('#sticker button').first().click();
   }
+});
+
+// Intent: approved piece C - "Mithu counts in English, or एक, दो, तीन when the parent picks Hindi".
+test('with Hindi picked, Mithu counts bananas in Hindi and uses the singular for one duck', async ({ page }) => {
+  await fastVoices(page);
+  await seed(page, { 'farm:feed': seedOnly('feed', 2), 'farm:add': seedOnly('add', '1+1') }, { playMinutes: 0 }, 'hi');
+  await openGame(page);
+  await enterFarm(page);
+  await page.click('#farm-feed');
+  await waitPrompt(page);
+  await page.waitForTimeout(1200); // fast stub speech ends before the bananas finish growing in
+  await tapCard(page, 'b0');
+  await tapCard(page, 'b1');
+  await tapCard(page, 'bunny');
+  await page.waitForFunction(() => window.__mithu.state().sinceSticker === 1);
+  const said = await page.evaluate(() => window.__mithu.spoken());
+  expect(said).toContain('एक');
+  expect(said).toContain('दो');
+  expect(said.some((x) => x.includes('दो केले दो'))).toBe(true);
+  await page.click('#back');
+  await page.click('#farm-add');
+  await waitPrompt(page);
+  expect((await page.evaluate(() => window.__mithu.spoken())).some((x) => x === 'तालाब में एक बत्तख तैर रही है।')).toBe(true);
+});
+
+// Intent: approved plan - "a tablet or phone": the farm plays on a landscape phone and a portrait phone.
+for (const [name, size] of [['landscape phone', { width: 844, height: 390 }], ['portrait phone', { width: 390, height: 844 }]]) {
+  test(`feeding the bunny and finding shapes work on a ${name}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await seed(page, { 'farm:feed': seedOnly('feed', 5), 'farm:shape': seedOnly('shape', 'circle') });
+    await openGame(page);
+    await enterFarm(page);
+    await page.click('#farm-feed');
+    await playFarmPrompt(page, 'feed');
+    expect((await state(page)).sinceSticker).toBe(1);
+    await page.click('#back');
+    await page.click('#farm-shape');
+    await playFarmPrompt(page, 'shape');
+    expect((await state(page)).sinceSticker).toBe(2);
+    await shot(page, `farm-${name.replace(' ', '-')}`);
+  });
+}
+
+// Intent: review finding - birds that fly away must not be removed from the next prompt.
+test('leaving and re-entering Birds fly while birds are leaving keeps all three birds of the new prompt', async ({ page }) => {
+  await fastVoices(page);
+  await seed(page, { 'farm:take': seedOnly('take', '3-1') });
+  await openGame(page);
+  await enterFarm(page);
+  await page.click('#farm-take');
+  const t0 = Date.now();
+  await page.waitForFunction(() => window.__mithu.spoken().some((x) => x.includes('flies away'))); // the last bird is on its way
+  await page.click('#back');
+  await page.click('#farm-take');
+  // the first flight's removal lands at about 1.25 s, the second flight's about 1.8 s
+  await page.waitForTimeout(Math.max(0, 1500 - (Date.now() - t0)));
+  const birds = (await page.evaluate(() => window.__mithu.cardIds())).filter((id) => id.startsWith('v'));
+  expect(birds).toEqual(['v0', 'v1', 'v2']);
 });

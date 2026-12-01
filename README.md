@@ -8,8 +8,8 @@ The Counting Farm has seven activities: feed the bunny (give N bananas while Mit
 which number, more or less, ducks come (adding within 9), birds fly away (taking away within 9), finish a
 bead pattern, and find every shape at any size or turn. Mithu counts in English, or in Hindi (एक, दो, तीन)
 when the grown-up picks Hindi and the device has a Hindi voice. Counting reaches 20; numerals 1 to 9, then
-10 up to the number range set in the grown-up corner (10, 20, 50 or 100; default 20). Numbers past 20 join
-only after the earlier ones are steady.
+10 up to the number range set in the grown-up corner (10, 20, 50 or 100; default 100). Each new number joins
+only after the earlier ones are steady, so numbers past 20 come late.
 
 ```
 npm install

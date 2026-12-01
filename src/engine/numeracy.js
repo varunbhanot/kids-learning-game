@@ -1,7 +1,8 @@
 // Counting Farm content: what each activity can ask, and the prompts built from it.
 // Everything here is pure (an rng is passed in) so every prompt can be checked by tests.
 export const NUMBER_CAPS = [10, 20, 50, 100];
-export const DEFAULT_CAP = 20;
+// Numbers past 20 still join one at a time, only once the earlier ones are steady; the grown-up can lower this.
+export const DEFAULT_CAP = 100;
 export const FARM_KINDS = ['feed', 'numeral', 'compare', 'add', 'take', 'pattern', 'shape'];
 export const MAX_GROUP = 20; // groups of things are only drawn up to 20
 export const SUM_LIMIT = 9; // adding and taking away stay within 9
