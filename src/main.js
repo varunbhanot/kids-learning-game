@@ -11,7 +11,7 @@ import { createRound, tap } from './engine/round.js';
 import { loadProgress, saveProgress, subjectOf, countPrompt, freshProgress, clearProgress } from './engine/progress.js';
 import { loadSettings, saveSettings } from './engine/settings.js';
 import { createWindDown, markPlaying, checkAtRoundEnd } from './engine/winddown.js';
-import { say, stopSpeaking, spoken } from './audio/voice.js';
+import { say, stopSpeaking, spoken, voiceStatus } from './audio/voice.js';
 import { listClipKeys } from './audio/clips.js';
 import { mountTrace } from './activities/trace.js';
 import { openParent } from './ui/parent.js';
@@ -28,7 +28,8 @@ let clipKeys = new Set();
 const refreshClips = async () => { clipKeys = new Set(await listClipKeys()); };
 refreshClips();
 
-const lang = () => settings.language;
+// Hindi prompts need an on-device Hindi voice; until one exists Mithu speaks English so she hears every prompt.
+const lang = () => (settings.language === 'hi' && voiceStatus().hi ? 'hi' : 'en');
 const tx = () => t(lang());
 const order = () => (settings.order === 'abc' ? ABC_ORDER : JOLLY_ORDER);
 const phonics = () => subjectOf(progress, 'phonics', order());
@@ -316,6 +317,7 @@ if (new URLSearchParams(location.search).has('hooks')) {
     card: (cardId) => world.cardScreen(cardId),
     spot: (n) => world.spotScreen(n),
     spoken: () => spoken().slice(),
+    stickerSprites: () => world.stickerCount,
     settings: () => ({ ...settings }),
     traceTarget: () => current?.target ?? null,
     traceBox: () => (traceHandle ? { rect: traceHandle.canvas.getBoundingClientRect().toJSON(), pad: traceHandle.pad, span: traceHandle.span, size: traceHandle.size } : null),

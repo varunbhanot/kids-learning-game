@@ -273,23 +273,32 @@ export function createWorld(canvas) {
   scene.add(stickerGroup);
   // One texture per sticker picture, and an outer band of two rings, so play spots stay clear.
   const stickerMaps = new Map();
+  // 48 slots; a later sticker replaces the one drawn in its slot, so draw calls stay bounded
+  // while every sticker stays saved and counted.
+  const SLOTS = 48;
+  const slotSprites = new Map();
   function addSticker(emoji, index) {
+    const slot = index % SLOTS;
+    const old = slotSprites.get(slot);
+    if (old) { stickerGroup.remove(old); old.material.dispose(); }
     if (!stickerMaps.has(emoji)) stickerMaps.set(emoji, emojiTexture(emoji, 128));
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: stickerMaps.get(emoji), transparent: true }));
-    const ringIndex = index % 24;
-    const ringNo = Math.floor(index / 24);
+    const ringIndex = slot % 24;
+    const ringNo = Math.floor(slot / 24);
     const a = (ringIndex / 24) * Math.PI * 2 + ringNo * 0.13;
     const r = 8.9 + (ringNo % 2) * 0.5;
     s.position.set(Math.cos(a) * r, 0.9, Math.sin(a) * r * 0.9);
     s.scale.set(0.9, 0.9, 1);
     s.userData.bob = Math.random() * 6;
     stickerGroup.add(s);
+    slotSprites.set(slot, s);
     s.scale.setScalar(0.01);
     tween(0.8, (k) => s.scale.setScalar(0.9 * ease(k)));
   }
 
   function clearStickers() {
     for (const s of [...stickerGroup.children]) { stickerGroup.remove(s); s.material.dispose(); }
+    slotSprites.clear();
   }
 
   let talking = false;
@@ -377,6 +386,6 @@ export function createWorld(canvas) {
   return {
     flyTo, showCards,
     clearStage, wiggle, bloom, glow, addSticker, clearStickers, setNight, setTalking, nudgeMithu, pick,
-    cardScreen, spotScreen, mithuScreen, get shot() { return shotName; }, get cardCount() { return cards.length; },
+    cardScreen, spotScreen, mithuScreen, get shot() { return shotName; }, get stickerCount() { return stickerGroup.children.length; }, get cardCount() { return cards.length; },
   };
 }

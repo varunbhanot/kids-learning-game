@@ -16,7 +16,7 @@ export function missingVoiceHelp(status) {
   if (!status.available) lines.push('This browser cannot speak. Try Safari or Chrome.');
   else {
     if (!status.en) lines.push('No on-device English voice was found (online voices are never used). On a Mac or iPad: Settings, Accessibility, Spoken Content, System Voice, Manage Voices, then add an English (India) voice.');
-    if (!status.hi) lines.push('No on-device Hindi voice was found. Add Hindi (India) in the same place, for example Lekha. Until then Mithu stays silent for Hindi prompts, so keep her on English.');
+    if (!status.hi) lines.push('No on-device Hindi voice was found. Add Hindi (India) in the same place, for example Lekha. Until then Mithu speaks English even when Hindi is chosen.');
   }
   return lines;
 }

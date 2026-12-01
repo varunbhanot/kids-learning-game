@@ -56,3 +56,44 @@ test('a denied microphone shows a plain message', async ({ page }) => {
   await expect(page.locator('[data-testid=parent-note]')).toContainText('microphone is not available');
   await expect(page.locator('.clip[data-letter=s] [data-act=play]')).toHaveCount(0);
 });
+
+// Intent: plan - "Nothing leaves the device"; review fix - only on-device voices are used, and with
+// no on-device Hindi voice Mithu speaks English so every prompt is still heard.
+test('an online-only Hindi voice is never used and Mithu speaks English instead', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Stand-in voice list: the only Hindi voice is an online one.
+    speechSynthesis.getVoices = () => [{ name: 'Online Hindi', lang: 'hi-IN', localService: false }];
+    window.__voicesUsed = [];
+    const speak = speechSynthesis.speak.bind(speechSynthesis);
+    speechSynthesis.speak = (u) => { window.__voicesUsed.push(u.voice?.name ?? null); speak(u); };
+  });
+  await openGame(page);
+  await openParentCorner(page);
+  await expect(page.locator('[data-testid=voice-help]').filter({ hasText: 'Hindi' })).toContainText('No on-device Hindi voice');
+  await page.selectOption('#p-lang', 'hi');
+  await page.click('#p-save');
+  await enterActivity(page, 'pop');
+  const said = await page.evaluate(() => window.__mithu.spoken());
+  expect(said.some((x) => /[ऀ-ॿ]/.test(x))).toBe(false);
+  expect(said).toContain('Which flower says');
+  expect(await page.evaluate(() => window.__voicesUsed)).not.toContain('Online Hindi');
+});
+
+// Intent: review fix - a recorded sound the browser refuses to play falls back to the spoken sound.
+test('a clip the browser refuses to play falls back to the spoken sound', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('blocked', 'NotAllowedError'));
+  });
+  await openGame(page);
+  await openParentCorner(page);
+  for (const l of ['s', 'a', 't']) {
+    await page.locator(`.clip[data-letter=${l}] [data-act=rec]`).click();
+    await expect(page.locator('[data-testid=parent-note]')).toContainText(`Saved the sound for ${l}`, { timeout: 10_000 });
+  }
+  await page.click('#p-save');
+  await enterActivity(page, 'pop');
+  const said = await page.evaluate(() => window.__mithu.spoken());
+  const i = said.findIndex((x) => x.startsWith('[clip:'));
+  expect(i).toBeGreaterThan(0);
+  expect(said[i + 1]).toMatch(/^[sat], as in \w+$/);
+});

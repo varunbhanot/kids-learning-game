@@ -74,6 +74,7 @@ test('reset erases the panel counts and the stickers on the island', async ({ pa
   await seedProgress(page);
   await openGame(page);
   expect((await state(page)).stickers).toBe(2);
+  expect(await page.evaluate(() => window.__mithu.stickerSprites())).toBe(2);
   await openParentCorner(page);
   await expect(page.locator('[data-testid=parent-panel]')).toContainText('Stickers: 2');
   await page.click('#p-reset');
@@ -82,10 +83,17 @@ test('reset erases the panel counts and the stickers on the island', async ({ pa
   await expect(page.locator('[data-testid=parent-panel]')).not.toContainText('Sounds met: s a t i p n');
   await page.click('#p-save');
   expect((await state(page)).stickers).toBe(0);
+  expect(await page.evaluate(() => window.__mithu.stickerSprites())).toBe(0);
 });
 
 // Intent: review finding - in Hindi mode the joining word goes to the Hindi voice as its own part.
 test('Hindi mode says the sound line in three parts', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Stand-in: a computer with an on-device Hindi voice; speech is logged, not played.
+    speechSynthesis.getVoices = () => [{ name: 'Local Hindi', lang: 'hi-IN', localService: true }];
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    speechSynthesis.speak = (u) => setTimeout(() => u.onend?.(), 20);
+  });
   await openGame(page);
   await openParentCorner(page);
   await page.selectOption('#p-lang', 'hi');
