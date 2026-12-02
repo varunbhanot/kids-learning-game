@@ -11,6 +11,8 @@ import { EN_WORDS, HI_WORDS } from '../src/data/numbers.js';
 import { AKSHAR_ORDER, JOIN_WORDS, MATRA_WORDS } from '../src/data/akshar.js';
 import { POND_KINDS, pondPrompt } from '../src/activities/pond.js';
 import { STEADY } from '../src/engine/adaptive.js';
+import { maxClipBytes } from '../scripts/voice-config.mjs';
+import { statSync } from 'node:fs';
 import { exampleWord, soundLine, clipKey, fixedLines, resolveClips, splitAtNumber } from '../src/audio/lines.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -23,6 +25,12 @@ function lcg(seed) {
 }
 
 describe('every line has a clip', () => {
+  // Review finding: a 63 s clip for a 37-character line must never ship; the bound is the maker's own.
+  it('no clip is a runaway for its text, and the bound rejects the 63 s one', () => {
+    const long = Object.entries(manifest.clips).filter(([key, file]) => statSync(`${root}public/voice/${file}`).size > maxClipBytes(key.slice(key.indexOf('|') + 1)));
+    expect(long).toEqual([]);
+    expect(1009789).toBeGreaterThan(maxClipBytes('नमस्ते! मैं मिठू हूँ। चलो कहाँ खेलें?'));
+  });
   it('each fixed line, in both languages, is a clip file that exists', () => {
     const missing = fixedLines().filter((l) => !has(clipKey(l.lang, l.text)) || !existsSync(`${root}public/voice/${manifest.clips[clipKey(l.lang, l.text)]}`));
     expect(missing).toEqual([]);

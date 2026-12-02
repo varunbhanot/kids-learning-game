@@ -8,7 +8,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fixedLines, clipKey } from '../src/audio/lines.js';
-import { MODEL, LANGUAGE_CODE, SPEAKERS, AUDITION, AUDITION_LINES } from './voice-config.mjs';
+import { MODEL, LANGUAGE_CODE, SPEAKERS, AUDITION, AUDITION_LINES, maxClipBytes } from './voice-config.mjs';
 
 // When --log <file> (or VOICES_LOG) names a file, every step is appended to it, so a run whose output is not shown can be read back.
 const LOG = process.argv.includes('--log') ? process.argv[process.argv.indexOf('--log') + 1] : process.env.VOICES_LOG;
@@ -99,11 +99,17 @@ async function make({ dry }) {
       const speaker = SPEAKERS[l.lang];
       const name = createHash('sha1').update([l.lang, l.text, speaker, MODEL].join('|')).digest('hex').slice(0, 12);
       const file = `${l.lang}/${name}.mp3`;
-      const audio = await synthesize(l.text, l.lang, speaker, key);
+      let audio = await synthesize(l.text, l.lang, speaker, key);
+      sent += l.text.length;
+      // A runaway clip is asked for again (and paid for) at most twice, then the run stops with the clips already made kept.
+      for (let again = 0; audio.length > maxClipBytes(l.text); again++) {
+        if (again === 2) throw new Error(`Sarvam keeps returning a runaway clip for "${l.text}" (${audio.length} bytes).`);
+        audio = await synthesize(l.text, l.lang, speaker, key);
+        sent += l.text.length;
+      }
       mkdirSync(join(OUT, l.lang), { recursive: true });
       writeFileSync(join(OUT, file), audio);
       clips[clipKey(l.lang, l.text)] = file;
-      sent += l.text.length;
       if (++made % 25 === 0) { save(); console.log(`${made}/${todo.length}`); }
     }
   } finally {
