@@ -58,4 +58,4 @@ Devanagari glyphs to strokes (top line last) and `node tools/strokes-sheet.mjs o
 for a look. Pass `FIT=<file>` to both. The font skeleton cannot draw every letter (dots, loops, tails), so
 hand corrections live in `tools/akshar-stroke-fixes.mjs`; the generator applies them, so a rerun keeps them.
 
-`npm run e2e` serves on port 4173; set `E2E_PORT` when something else holds it.
+`npm run e2e` serves on port 4173; set `E2E_PORT` when something else holds it. Runs are silent: Chromium is launched with `--mute-audio` and every spec imports `test` from `e2e/base.js`, which replaces speech and mutes audio clips, so a new spec must do the same.

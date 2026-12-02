@@ -5,7 +5,7 @@ import { test as base, expect } from '@playwright/test';
 // own audio, but speechSynthesis goes to the operating system's speech service, which
 // that flag does not reach. Every spec imports `test` from here, so no run can reach it.
 function silence() {
-  const probe = { spoken: [], mediaPlays: 0, mutedPlays: 0 };
+  const probe = { spoken: [] };
   Object.defineProperty(window, '__silence', { value: probe });
 
   // Replaces the native speak on the prototype: a spec's own stub on the instance still wins.
@@ -18,10 +18,8 @@ function silence() {
 
   const play = HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play = function mutedPlay(...a) {
-    probe.mediaPlays++;
     this.muted = true;
     this.volume = 0;
-    if (this.muted && this.volume === 0) probe.mutedPlays++;
     return play.apply(this, a);
   };
 }
