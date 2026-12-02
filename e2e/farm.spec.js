@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './test.js';
 import fs from 'node:fs';
 import { state, openGame, waitPrompt, answerRight, answerWrong, tapCard, enterActivity, playOnePrompt, pickSticker, openParentCorner } from './helpers.js';
 
