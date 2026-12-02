@@ -196,7 +196,15 @@ test('tracing an akshar with a finger completes it', async ({ page }) => {
   await enter(page, 'htrace');
   await page.waitForFunction(() => window.__mithu.traceBox());
   await shot(page, 'pond-trace');
+  // Review f20: the painter once died on its first frame; a live one moves the arrows, so the canvas changes.
+  const frame = () => page.evaluate(() => window.__mithu.traceBox() && document.querySelector('[data-testid=trace-canvas]').toDataURL());
+  await page.waitForTimeout(1500); // past the first frame, which a dead painter still draws
+  const before = await frame();
+  await expect.poll(frame, { timeout: 5000 }).not.toBe(before);
   const letter = await page.evaluate(() => window.__mithu.traceTarget());
+  await drawLetter(page, letter, 0.5);
+  await page.waitForTimeout(600);
+  await shot(page, 'pond-trace-drawn');
   await drawLetter(page, letter);
   await shot(page, 'pond-traced');
   await expect.poll(async () => (await state(page)).sinceSticker, { timeout: 15_000 }).toBe(1);

@@ -31,6 +31,8 @@ export function coverage(letter, fingerPoints) {
   const hit = guide.filter(([gx, gy]) => fingerPoints.some(([fx, fy]) => Math.hypot(fx - gx, fy - gy) <= tolerance));
   return hit.length / guide.length;
 }
+// The first animation frame can be stamped before `born` is read, so elapsed time may be negative; an index below 0 would throw in the painter and stop it for good.
+export const arrowIndex = (elapsedMs, count) => Math.min(count - 1, Math.floor(((Math.max(0, elapsedMs) / 1200) % 1) * count));
 export const isTraced = (letter, finger) => coverage(letter, finger) >= NEEDED;
 
 // Draws the guide and collects the finger path on a canvas inside `host`.
@@ -75,8 +77,7 @@ export function mountTrace(host, letter, onDone) {
       g.fillStyle = '#fff';
       g.fillText(String(i + 1), x, y + 1);
       const pts = resample(s);
-      const k = Math.floor((((now - born) / 1200) % 1) * pts.length);
-      const [ax, ay] = px(pts[Math.min(pts.length - 1, k)]);
+      const [ax, ay] = px(pts[arrowIndex(now - born, pts.length)]);
       g.fillStyle = '#7b5cd6';
       g.beginPath(); g.arc(ax, ay, size * 0.025, 0, 7); g.fill();
     });
