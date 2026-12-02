@@ -317,7 +317,9 @@ export function createWorld(canvas) {
   function pick(x, y) {
     ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(interactive, false)[0];
+    const hits = ray.intersectObjects(interactive, false);
+    // The cards are drawn over the scene, but an island tap target can lie nearer along the ray and swallow the tap.
+    const hit = hits.find((h) => h.object.userData.card) ?? hits[0];
     if (!hit) return null;
     const u = hit.object.userData;
     if (u.card) return { card: u.card };
