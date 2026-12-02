@@ -1,6 +1,7 @@
 import { PLAY_MINUTE_CHOICES } from '../engine/settings.js';
 import { NUMBER_CAPS } from '../engine/numeracy.js';
 import { ABC_ORDER } from '../data/phonics.js';
+import { AKSHAR_ORDER } from '../data/akshar.js';
 import { voiceStatus } from '../audio/voice.js';
 import { saveClip, deleteClip, listClipKeys, getClip } from '../audio/clips.js';
 
@@ -72,9 +73,15 @@ export function openParent(root, ctx) {
     const status = voiceStatus();
     const help = missingVoiceHelp(status);
     const keys = new Set(await listClipKeys());
+    const clipRow = (l) => `<div class="clip" data-letter="${l}"><b>${l}</b>
+        <button class="small" data-act="rec">Record</button>
+        ${keys.has(l) ? '<button class="small" data-act="play">Play</button><button class="small" data-act="del">Delete</button>' : '<span class="note">none</span>'}</div>`;
     const sub = ctx.progress.subjects.phonics;
     const met = sub ? sub.introduced.join(' ') : 'none yet';
     const steady = sub ? sub.introduced.filter((id) => sub.items[id].step === 2).join(' ') || 'none yet' : 'none yet';
+    const ak = ctx.progress.subjects.akshar;
+    const akMet = ak ? ak.introduced.join(' ') : 'none yet';
+    const akSteady = ak ? ak.introduced.filter((id) => ak.items[id].step === 2).join(' ') || 'none yet' : 'none yet';
     root.innerHTML = `<div class="panel" role="dialog" aria-label="Grown-ups corner" data-testid="parent-panel">
       <h2>Grown-ups corner</h2>
       <p class="note" data-testid="parent-note">${esc(note)}</p>
@@ -94,11 +101,12 @@ export function openParent(root, ctx) {
       ${help.map((h) => `<p class="warn" data-testid="voice-help">${esc(h)}</p>`).join('')}
       <h3>Record the sounds</h3>
       <p class="note">Device voices cannot say a pure sound like "sss". Until you record one, Mithu says "s, as in sun". Tap Record, say the sound once (up to 3 seconds). Recordings stay on this device.</p>
-      <div class="clips">${ABC_ORDER.map((l) => `<div class="clip" data-letter="${l}"><b>${l}</b>
-        <button class="small" data-act="rec">Record</button>
-        ${keys.has(l) ? '<button class="small" data-act="play">Play</button><button class="small" data-act="del">Delete</button>' : '<span class="note">none</span>'}</div>`).join('')}</div>
+      <div class="clips">${ABC_ORDER.map(clipRow).join('')}</div>
+      <h3>Record the Hindi letters</h3>
+      <p class="note">Say each akshar once, as its name (up to 3 seconds). Mithu plays your recording in Akshar Pond; until then the device's Hindi voice, or English with roman names, says it.</p>
+      <div class="clips" lang="hi">${AKSHAR_ORDER.map(clipRow).join('')}</div>
       <h3>What she has met</h3>
-      <p class="note">Sounds met: ${esc(met)}<br>Sounds steady: ${esc(steady)}<br>Counting Farm: ${esc(farmSummary(ctx.progress))}<br>Stickers: ${ctx.progress.stickers.length}</p>
+      <p class="note">Sounds met: ${esc(met)}<br>Sounds steady: ${esc(steady)}<br>Aksharas met: ${esc(akMet)}<br>Aksharas steady: ${esc(akSteady)}<br>Counting Farm: ${esc(farmSummary(ctx.progress))}<br>Stickers: ${ctx.progress.stickers.length}</p>
       <div class="row"><button class="small" id="p-wake">Wake the island</button>
       <button class="small" id="p-reset">Reset her progress</button></div>
       <p><button class="small primary" id="p-save">Save and close</button></p></div>`;

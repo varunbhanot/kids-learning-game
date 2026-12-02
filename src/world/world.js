@@ -78,7 +78,7 @@ export function createWorld(canvas) {
   nest.position.copy(SPOTS.nest.pos).setY(0.2);
   scene.add(nest);
 
-  // Spots: garden (flowers), pond (water + sleeping fairy), farm (barn + sleeping bunny)
+  // Spots: garden (flowers), pond (water + fairy), farm (barn + bunny); every friend is awake
   const spotHit = (name, pos, radius) => {
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 3, 10), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.copy(pos).setY(1.5);
@@ -105,17 +105,11 @@ export function createWorld(canvas) {
   scene.add(garden);
   spotHit('garden', SPOTS.garden.pos, 3.2);
 
-  const sleeper = (parent, emoji, asleep = true) => {
+  const emojiSprite = (parent, emoji) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(emoji, 128), transparent: true }));
     s.scale.set(1.4, 1.4, 1);
     s.position.y = 1.1;
     parent.add(s);
-    if (!asleep) return null;
-    const z = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('💤', 128), transparent: true }));
-    z.scale.set(0.8, 0.8, 1);
-    z.position.set(0.8, 2.0, 0);
-    parent.add(z);
-    return z;
   };
   const pond = new THREE.Group();
   pond.position.copy(SPOTS.pond.pos);
@@ -127,7 +121,7 @@ export function createWorld(canvas) {
     pad.position.set(x, 0.45, z);
     pond.add(pad);
   }
-  const pondZ = sleeper(pond, '🧚');
+  emojiSprite(pond, '🧚');
   scene.add(pond);
   spotHit('pond', SPOTS.pond.pos, 3.2);
 
@@ -142,11 +136,10 @@ export function createWorld(canvas) {
   const farmFriend = new THREE.Group();
   farmFriend.position.x = 1.4;
   farm.add(farmFriend);
-  sleeper(farmFriend, '🐇', false); // the Counting Farm is open: its bunny is awake
+  emojiSprite(farmFriend, '🐇'); // the farm bunny is awake, like the pond fairy
   farm.scale.setScalar(0.75);
   scene.add(farm);
   spotHit('farm', SPOTS.farm.pos, 3);
-  const sleepers = [pondZ];
 
   // Mithu
   const mithu = buildUnicorn();
@@ -348,7 +341,9 @@ export function createWorld(canvas) {
   function pick(x, y) {
     ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(interactive, false)[0];
+    const hits = ray.intersectObjects(interactive, false);
+    // The cards are drawn over the scene, but an island tap target can lie nearer along the ray and swallow the tap.
+    const hit = hits.find((h) => h.object.userData.card) ?? hits[0];
     if (!hit) return null;
     const u = hit.object.userData;
     if (u.card) return { card: u.card };
@@ -377,7 +372,6 @@ export function createWorld(canvas) {
     }
     mithu.userData.wings.forEach((w, i) => { w.rotation.x = Math.sin(t * (talking ? 9 : 2.5) + i) * 0.25; });
     mithu.userData.head.rotation.z = talking ? Math.sin(t * 8) * 0.12 : Math.sin(t) * 0.04;
-    sleepers.forEach((z, i) => { z.position.y = 2 + Math.sin(t * 1.5 + i) * 0.15; });
     stickerGroup.children.forEach((s) => { s.position.y = 0.9 + Math.sin(t + s.userData.bob) * 0.12; });
     sparkles.material.opacity = 0.5 + Math.sin(t * 2) * 0.3;
     sea.position.y = -0.6 + Math.sin(t * 0.8) * 0.05;

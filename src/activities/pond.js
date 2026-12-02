@@ -1,0 +1,98 @@
+import { AKSHAR, JOIN_WORDS, MATRA_WORDS, eligibleWords, soundsAlike } from '../data/akshar.js';
+import { t } from '../data/strings.js';
+import { pickNext, choicesFor, steadyCount, stepOf, STEADY } from '../engine/adaptive.js';
+import { DEVANAGARI } from '../world/textures.js';
+
+export const POND_KINDS = ['catch', 'first', 'join', 'matra', 'htrace'];
+export const JOIN_UNLOCK_STEADY = 12; // steady aksharas before words, as the blend train waits for 12 sounds
+export const MATRA_UNLOCK_STEADY = 4; // steady two-letter words before the आ words
+const PETALS = ['#ffb3d9', '#c9b3ff', '#b3e6ff', '#ffe0a8', '#b9f0b0'];
+const MIN_WORDS = 3;
+
+const steadyOf = (sub) => (sub ? steadyCount(sub) : 0);
+
+// Roman sound of one syllable for the English fallback: ज -> ja, रा -> raa.
+export const romanSyllable = (syl) => AKSHAR[syl[0]].r + (syl.length > 1 ? 'a' : '');
+// Syllables of a word made of consonants with an optional आ matra: जल -> ज, ल; राजा -> रा, जा.
+export const syllables = (word) => word.match(/[क-ह]ा?/g) ?? [];
+
+export const aksharMet = (progress) => new Set(progress.subjects.akshar?.introduced ?? []);
+export const joinWords = (progress) => eligibleWords(JOIN_WORDS, aksharMet(progress));
+export const matraWords = (progress) => eligibleWords(MATRA_WORDS, aksharMet(progress));
+
+// Which pond activities are awake: words wait for 12 steady aksharas and 3 makeable words,
+// आ words wait for 4 steady two-letter words.
+export function pondOpen(progress) {
+  const join = steadyOf(progress.subjects.akshar) >= JOIN_UNLOCK_STEADY && joinWords(progress).length >= MIN_WORDS;
+  const matra = join && steadyOf(progress.subjects.join) >= MATRA_UNLOCK_STEADY && matraWords(progress).length >= MIN_WORDS;
+  return { join, matra };
+}
+
+const cardOf = (items, build) => items.map((x, i) => ({ ...build(x), petal: PETALS[i % PETALS.length] }));
+
+// One prompt of a pond activity. `subjects` are { akshar, join, matra } progress subjects, `hi`
+// says an on-device Hindi voice exists. Returns the target, the cards and what Mithu says.
+export function pondPrompt(kind, { akshar, join, matra, hi, clips = null, rng = Math.random }) {
+  const lang = hi ? 'hi' : 'en';
+  const tx = t(lang);
+  if (kind === 'join' || kind === 'matra') {
+    const sub = kind === 'join' ? join : matra;
+    const words = kind === 'join' ? JOIN_WORDS : MATRA_WORDS;
+    const byWord = Object.fromEntries(words.map((w) => [w.word, w]));
+    const target = pickNext(sub, rng).id;
+    const ids = choicesFor(sub, target, 3, rng);
+    const w = byWord[target];
+    const ask = kind === 'join' ? tx.joinAsk : tx.matraAsk;
+    // Until the word is steady the question names the word (with a Hindi voice, after its letters);
+    // once steady only the letters are said, and the word is named after the right tap (afterWord),
+    // so the child does the joining. A single akshar plays the grown-up's recording when there is one.
+    const known = stepOf(sub, target) === STEADY;
+    const letter = (syl) => {
+      const text = hi ? syl : romanSyllable(syl);
+      return syl.length === 1 && clips?.has(syl) ? { clip: syl, fallback: text, fallbackLang: lang } : { text, lang };
+    };
+    const letters = syllables(target).map(letter);
+    const parts = known
+      ? [{ text: hi ? ask : tx.joinLetters, lang }, ...letters, { text: tx.joinTail, lang }]
+      : hi
+        ? [{ text: ask, lang }, ...letters, { text: target, lang }, { text: tx.joinTail, lang }]
+        : [{ text: `${ask} ${w.wr}?`, lang }];
+    const afterWord = known ? { text: hi ? target : w.wr, lang } : null;
+    return { kind, subjectName: kind, target, cards: cardOf(ids, (id) => ({ id, icon: byWord[id].icon })), parts, wordBar: target, afterWord };
+  }
+  const target = pickNext(akshar, rng).id;
+  const row = AKSHAR[target];
+  // A recorded clip of the akshar replaces the device voice; the voice is the fallback.
+  const said = (withWord) => {
+    const en = { text: withWord && row.first ? `${row.r}, ${t('en').fromWord} ${row.wr}` : row.r, lang: 'en' };
+    const hiText = withWord && row.first ? `${target} ${tx.fromWord} ${row.word}` : target;
+    const voice = hi ? { text: hiText, lang } : en;
+    if (!clips?.has(target)) return [voice];
+    const clip = { clip: target, fallback: hi ? target : row.r, fallbackLang: lang };
+    return withWord && row.first ? [clip, hi ? { text: `${tx.fromWord} ${row.word}`, lang } : { text: `${t('en').fromWord} ${row.wr}`, lang }] : [clip];
+  };
+  // distractors never sound like the target, or a tap that is right by ear would count as a miss
+  const apart = (l) => !soundsAlike(l, target, hi);
+  const pickCards = (allowed) => {
+    const strict = choicesFor(akshar, target, 3, rng, (l) => allowed(l) && apart(l));
+    return strict.length === 3 ? strict : choicesFor(akshar, target, 3, rng, allowed);
+  };
+  if (kind === 'first' && row.first) {
+    const ids = pickCards((l) => AKSHAR[l].first);
+    return {
+      kind, subjectName: 'akshar', target,
+      cards: cardOf(ids, (id) => ({ id, icon: AKSHAR[id].icon })),
+      parts: [{ text: tx.firstAsk, lang }, ...said(false)],
+    };
+  }
+  if (kind === 'htrace') {
+    return { kind, subjectName: 'akshar', target, cards: [], parts: [{ text: tx.pondTraceAsk, lang }, ...said(true)] };
+  }
+  // catch the letter; also the stand-in when the target has no first-sound picture
+  const ids = pickCards(() => true);
+  return {
+    kind: 'catch', subjectName: 'akshar', target,
+    cards: cardOf(ids, (id) => ({ id, text: id, font: DEVANAGARI })),
+    parts: [{ text: tx.catchAsk, lang }, ...said(true)],
+  };
+}

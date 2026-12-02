@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { guidePoints, isTraced, coverage } from '../src/activities/trace.js';
+import { guidePoints, isTraced, coverage, arrowIndex } from '../src/activities/trace.js';
 
 describe('tracing (approved plan: finger tracing with generous tolerance)', () => {
   it('an independently drawn l and o are accepted', () => {
@@ -20,5 +20,13 @@ describe('tracing (approved plan: finger tracing with generous tolerance)', () =
   it('a dot or a stray line in the corner is not a letter', () => {
     expect(isTraced('o', [[0.5, 0.62]])).toBe(false);
     expect(coverage('l', [[0.05, 0.05], [0.1, 0.9]])).toBeLessThan(0.2);
+  });
+  // Review f20: a first frame stamped before `born` gave a negative index and froze the painter.
+  it('the travelling arrow stays on the stroke when the first frame is stamped before the start', () => {
+    expect(arrowIndex(-16, 40)).toBe(0);
+    expect(arrowIndex(0, 40)).toBe(0);
+    expect(arrowIndex(600, 40)).toBe(20);
+    expect(arrowIndex(1199, 40)).toBe(39);
+    expect(arrowIndex(1250, 40)).toBe(1);
   });
 });

@@ -18,6 +18,8 @@ import { FARM_MENU, buildFarmPrompt } from './activities/farm.js';
 import { farmOrder } from './engine/numeracy.js';
 import { openParent } from './ui/parent.js';
 import { registerOffline } from './pwa.js';
+import { AKSHAR_ORDER } from './data/akshar.js';
+import { POND_KINDS, pondPrompt, pondOpen, joinWords, matraWords } from './activities/pond.js';
 
 registerOffline();
 
@@ -34,7 +36,9 @@ const refreshClips = async () => { clipKeys = new Set(await listClipKeys()); };
 refreshClips();
 
 // Hindi prompts need an on-device Hindi voice; until one exists Mithu speaks English so she hears every prompt.
-const lang = () => (settings.language === 'hi' && voiceStatus().hi ? 'hi' : 'en');
+// In Akshar Pond Mithu speaks Hindi whenever the device has a Hindi voice; the parent setting covers the rest.
+const inPond = () => screen === 'pond' || POND_KINDS.some((k) => screen === `activity:${k}`);
+const lang = () => ((settings.language === 'hi' || inPond()) && voiceStatus().hi ? 'hi' : 'en');
 const tx = () => t(lang());
 const order = () => (settings.order === 'abc' ? ABC_ORDER : JOLLY_ORDER);
 const phonics = () => subjectOf(progress, 'phonics', order());
@@ -67,7 +71,7 @@ function leave() {
   stopSpeaking();
   world.setTalking(false);
   world.clearStage();
-  hide('menu', 'trace', 'sticker', 'say', 'back', 'home', 'spots');
+  hide('menu', 'trace', 'sticker', 'say', 'back', 'home', 'spots', 'wordbar');
 }
 
 const pick = (label, icon, id, cls = '') => `<button class="pick ${cls}" id="${id}" aria-label="${label}"><span class="icon">${icon}</span><span>${label}</span></button>`;
@@ -88,6 +92,7 @@ function goSpot(name) {
   if (wind.asleep) return showSleep();
   if (name === 'garden') return showGardenMenu();
   if (name === 'farm') return showFarmMenu();
+  if (name === 'pond') return showPondMenu();
   leave();
   screen = name;
   world.flyTo(name);
@@ -129,15 +134,31 @@ function showFarmMenu() {
   talk([{ text: tx().farm.welcome, lang: lang() }]);
 }
 
+function showPondMenu() {
+  leave();
+  screen = 'pond';
+  activitySpot = 'pond';
+  world.flyTo('pond');
+  $('menu').classList.remove('farm');
+  const open = pondOpen(progress);
+  const door = (label, icon, id, isOpen) => pick(label, isOpen ? icon : '🌱', id, isOpen ? '' : 'asleep');
+  $('menu').innerHTML =
+    pick('Catch the letter', '🪷', 'act-catch') + pick('First sound', '🔎', 'act-first') +
+    door('Join letters', '🔗', 'act-join', open.join) + door('Aa words', '📖', 'act-matra', open.matra) +
+    pick('Trace', '✏️', 'act-htrace');
+  $('act-catch').onclick = () => startActivity('catch');
+  $('act-first').onclick = () => startActivity('first');
+  $('act-join').onclick = () => (open.join ? startActivity('join') : talk([{ text: tx().friendSleeping, lang: lang() }]));
+  $('act-matra').onclick = () => (open.matra ? startActivity('matra') : talk([{ text: tx().friendSleeping, lang: lang() }]));
+  $('act-htrace').onclick = () => startActivity('htrace');
+  show('menu', 'home');
+  talk([{ text: tx().pondWelcome, lang: lang() }]);
+}
+
 // ---- activities ---------------------------------------------------------
 function blendEligible() {
   const met = new Set(phonics().introduced);
   return BLEND_WORDS.filter((w) => [...w.word].every((l) => met.has(l))).map((w) => w.word);
-}
-function blendSubject() {
-  const eligible = blendEligible();
-  const s = subjectOf(progress, 'blend', eligible);
-  return { s, eligible };
 }
 
 // "s, as in sun": letter and word go to the English voice, the joining word to the Hindi one.
@@ -153,17 +174,43 @@ function startActivity(kind) {
   if (wind.asleep) return showSleep();
   leave();
   screen = `activity:${kind}`;
-  activitySpot = kind.startsWith('farm-') ? 'farm' : 'garden';
-  $('back').textContent = activitySpot === 'farm' ? '🐇' : '🌼';
-  $('back').setAttribute('aria-label', activitySpot === 'farm' ? 'Back to the farm' : 'Back to the garden');
+  activitySpot = kind.startsWith('farm-') ? 'farm' : POND_KINDS.includes(kind) ? 'pond' : 'garden';
+  $('back').textContent = { farm: '🐇', pond: '🪷', garden: '🌼' }[activitySpot];
+  $('back').setAttribute('aria-label', `Back to the ${activitySpot}`);
   markPlaying(wind);
   show('home', 'back', 'say');
   nextPrompt(kind, run);
 }
 
+async function nextPondPrompt(activity, id) {
+  if (!alive(id)) return;
+  busy = true;
+  const p = pondPrompt(activity, {
+    akshar: subjectInfo('akshar').sub,
+    join: activity === 'join' ? subjectInfo('join').sub : null,
+    matra: activity === 'matra' ? subjectInfo('matra').sub : null,
+    hi: !!voiceStatus().hi,
+    clips: clipKeys,
+  });
+  if (p.wordBar) { $('wordbar').textContent = p.wordBar; show('wordbar'); } else hide('wordbar');
+  if (p.kind === 'htrace') {
+    screen = 'activity:htrace';
+    current = { kind: p.kind, activity, target: p.target, locked: false, parts: p.parts, subjectName: p.subjectName };
+    show('trace');
+    traceHandle = mountTrace($('trace'), p.target, () => onTraceDone(id, p.target));
+    await talk(p.parts);
+    return;
+  }
+  current = { kind: p.kind, activity, round: createRound(p.target, p.cards.map((c) => c.id)), parts: p.parts, locked: true, target: p.target, subjectName: p.subjectName, wordBar: p.wordBar ?? null, afterWord: p.afterWord ?? null };
+  world.showCards(p.cards);
+  await talk(p.parts);
+  if (alive(id) && current) current.locked = false;
+}
+
 async function nextPrompt(activity, id) {
   if (!alive(id)) return;
   if (activity.startsWith('farm-')) return nextFarmPrompt(activity.slice(5), id);
+  if (POND_KINDS.includes(activity)) return nextPondPrompt(activity, id);
   let kind = activity;
   busy = true;
   const sub = phonics();
@@ -182,7 +229,7 @@ async function nextPrompt(activity, id) {
     cards = ids.map((l, i) => ({ id: l, icon: FIRST_SOUND_WORDS[l].icon, petal: PETALS[i % PETALS.length] }));
     parts = [{ text: phase.ispyAsk, lang: lang() }, letterPart(target)];
   } else if (kind === 'blend') {
-    const { s } = blendSubject();
+    const s = subjectInfo('blend').sub;
     subjectName = 'blend';
     target = pickNext(s).id;
     const ids = choicesFor(s, target, 3);
@@ -235,15 +282,19 @@ async function onTraceDone(id, letter) {
 }
 
 // Finish: save, maybe a sticker, maybe sunset, then the next prompt.
-function recordAnswer(subject, target, misses) {
-  if (subject.startsWith('farm:')) {
-    const kind = subject.slice(5);
-    recordPrompt(farmSubject(kind), target, misses, farmOrder(kind, settings.numberCap));
-    persist();
-    return;
+function subjectInfo(name) {
+  if (name === 'blend') { const ids = blendEligible(); return { sub: subjectOf(progress, 'blend', ids), ids }; }
+  if (name.startsWith('farm:')) { const kind = name.slice(5); return { sub: farmSubject(kind), ids: farmOrder(kind, settings.numberCap) }; }
+  if (name === 'akshar') return { sub: subjectOf(progress, 'akshar', AKSHAR_ORDER), ids: AKSHAR_ORDER };
+  if (name === 'join' || name === 'matra') {
+    const ids = (name === 'join' ? joinWords(progress) : matraWords(progress)).map((w) => w.word);
+    return { sub: subjectOf(progress, name, ids), ids };
   }
-  const blend = subject === 'blend';
-  recordPrompt(blend ? blendSubject().s : phonics(), target, misses, blend ? blendEligible() : order());
+  return { sub: phonics(), ids: order() };
+}
+function recordAnswer(subject, target, misses) {
+  const { sub, ids } = subjectInfo(subject);
+  recordPrompt(sub, target, misses, ids);
   persist();
 }
 
@@ -271,6 +322,7 @@ function succeed(misses, lead = []) {
   recordAnswer(current.subjectName, current.subjectId ?? current.target, misses);
   const cheer = [...lead, { text: rand(tx().cheer), lang: lang() }];
   if (current.wordAfter) cheer.unshift({ text: current.target, lang: 'en' });
+  if (current.afterWord) cheer.unshift(current.afterWord);
   talk(cheer).then(() => finishPrompt(id));
 }
 
@@ -356,7 +408,7 @@ function repeat() {
 }
 $('say').onclick = repeat;
 $('home').onclick = showIsland;
-$('back').onclick = () => (activitySpot === 'farm' ? showFarmMenu() : showGardenMenu());
+$('back').onclick = () => (activitySpot === 'farm' ? showFarmMenu() : activitySpot === 'pond' ? showPondMenu() : showGardenMenu());
 $('grownup').onclick = () => {
   stopSpeaking();
   openParent($('parent'), {
@@ -376,7 +428,7 @@ Promise.all([document.fonts.load('700 40px Andika'), document.fonts.load('700 40
 if (new URLSearchParams(location.search).has('hooks')) {
   // Read-only view for the browser journey; no way to answer for her.
   window.__mithu = {
-    state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [], farm: current?.view?.() ?? null }),
+    state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, kind: current?.kind ?? null, word: current?.wordBar ?? null, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [], aksharIntroduced: progress.subjects.akshar?.introduced ?? [], farm: current?.view?.() ?? null }),
     card: (cardId) => world.cardScreen(cardId),
     cardIds: () => world.cardIds(),
     cardsReady: () => (current?.round?.optionIds ?? []).every((id) => world.cardReady(id)),

@@ -58,10 +58,12 @@ export async function pickSticker(page) {
   await expect.poll(async () => (await state(page)).stickers).toBeGreaterThan(0);
 }
 
-export async function drawLetter(page, letter) {
+// `fraction` of the guide is drawn, from its start.
+export async function drawLetter(page, letter, fraction = 1) {
   const box = await page.evaluate(() => window.__mithu.traceBox());
   const toScreen = ([x, y]) => [box.rect.left + ((box.pad + x * box.span) / box.size) * box.rect.width, box.rect.top + ((box.pad + y * box.span) / box.size) * box.rect.height];
-  const pts = guidePoints(letter).map(toScreen);
+  const all = guidePoints(letter);
+  const pts = all.slice(0, Math.max(2, Math.floor(all.length * fraction))).map(toScreen);
   await page.mouse.move(...pts[0]);
   await page.mouse.down();
   for (const p of pts) await page.mouse.move(...p);

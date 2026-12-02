@@ -80,7 +80,7 @@ export async function say(parts, hooks = {}) {
     if (part.clip) {
       const blob = await getClip(part.clip);
       const played = blob ? await playBlob(blob) : false;
-      if (!played && mine === token) await speakText(part.fallback ?? part.clip, 'en');
+      if (!played && mine === token) await speakText(part.fallback ?? part.clip, part.fallbackLang ?? 'en');
     } else {
       await speakText(part.text, part.lang);
     }
