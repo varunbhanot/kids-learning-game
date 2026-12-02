@@ -1,5 +1,5 @@
 import { getClip } from './clips.js';
-import { resolveClips } from './lines.js';
+import { resolveClips, MAX_CLIP_SECONDS } from './lines.js';
 
 // Mithu's fixed lines are Sarvam clips shipped with the game (public/voice, listed in manifest.json);
 // a line without one, and her name, go to the device voice. Parts are spoken in order; a part is
@@ -81,7 +81,7 @@ function playBlob(blob, key = null) {
     const url = URL.createObjectURL(blob);
     const a = new Audio(url);
     // Parent recordings are at most 3 seconds, a shipped clip under 20; do not wait forever if the browser never reports the end.
-    const guard = setTimeout(() => done(true), key ? 20000 : 4500);
+    const guard = setTimeout(() => done(true), key ? MAX_CLIP_SECONDS * 1000 : 4500);
     const done = (ok = true) => { clearTimeout(guard); URL.revokeObjectURL(url); resolve(ok); };
     a.onended = () => done(true);
     a.onerror = () => done(false);

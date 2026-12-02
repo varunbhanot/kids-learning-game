@@ -5,6 +5,8 @@ import { EN_WORDS, HI_WORDS, WHOLE_SENTENCE_MAX } from '../data/numbers.js';
 import { FIRST_SOUND_WORDS, BLEND_WORDS, ABC_ORDER } from '../data/phonics.js';
 import { AKSHAR, JOIN_WORDS, MATRA_WORDS, syllables } from '../data/akshar.js';
 
+// The longest a shipped clip may run: the game stops waiting for one after this, and the maker rejects longer ones.
+export const MAX_CLIP_SECONDS = 20;
 export const clipKey = (lang, text) => `${lang}|${text}`;
 
 const WORDS = { en: EN_WORDS, hi: HI_WORDS };

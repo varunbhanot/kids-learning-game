@@ -1,3 +1,4 @@
+import { MAX_CLIP_SECONDS } from '../src/audio/lines.js';
 // Which Sarvam voice makes Mithu's clips. Changing a speaker or the model remakes every clip,
 // because the clip file names are derived from both.
 export const MODEL = 'bulbul:v4-flash';
@@ -19,6 +20,6 @@ export const AUDITION_LINES = [
 ];
 
 // Clips are 128 kbps mono (16,000 bytes a second). Sarvam once returned a 63 s clip, mostly silence, for a
-// 37-character line, and the game would wait out such a clip; four seconds plus 0.3 s a character
-// is well above any normal reading of a line and far below a runaway.
-export const maxClipBytes = (text) => Math.round(16000 * (4 + 0.3 * text.length));
+// 37-character line. The limit is 4 s plus 0.3 s a character, never past the seconds the game waits for a clip
+// (normal Hindi reads about 0.17 s a character), so a clip over it would be cut off by the game anyway.
+export const maxClipBytes = (text) => Math.round(16000 * Math.min(MAX_CLIP_SECONDS, 4 + 0.3 * text.length));

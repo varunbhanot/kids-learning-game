@@ -74,6 +74,9 @@ function unlisted(clips) {
   return ['en', 'hi'].flatMap((d) => (existsSync(join(OUT, d)) ? readdirSync(join(OUT, d)) : []).map((f) => `${d}/${f}`)).filter((f) => !listed.has(f));
 }
 
+// What the captain approved for one full run (about ₹26); re-asks for runaway clips must fit inside it.
+const APPROVED_CHARS = 13000;
+
 async function make({ dry }) {
   const previous = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')) : { clips: {} };
   const sameVoice = !!SPEAKERS && previous.model === MODEL && previous.speakers?.en === SPEAKERS.en && previous.speakers?.hi === SPEAKERS.hi;
@@ -99,11 +102,13 @@ async function make({ dry }) {
       const speaker = SPEAKERS[l.lang];
       const name = createHash('sha1').update([l.lang, l.text, speaker, MODEL].join('|')).digest('hex').slice(0, 12);
       const file = `${l.lang}/${name}.mp3`;
+      if (sent + l.text.length > APPROVED_CHARS) throw new Error(`Stopping before ${APPROVED_CHARS} characters sent (the approved spend); the clips made so far are kept.`);
       let audio = await synthesize(l.text, l.lang, speaker, key);
       sent += l.text.length;
       // A runaway clip is asked for again (and paid for) at most twice, then the run stops with the clips already made kept.
       for (let again = 0; audio.length > maxClipBytes(l.text); again++) {
         if (again === 2) throw new Error(`Sarvam keeps returning a runaway clip for "${l.text}" (${audio.length} bytes).`);
+        if (sent + l.text.length > APPROVED_CHARS) throw new Error(`Stopping before ${APPROVED_CHARS} characters sent (the approved spend); the clips made so far are kept.`);
         audio = await synthesize(l.text, l.lang, speaker, key);
         sent += l.text.length;
       }
