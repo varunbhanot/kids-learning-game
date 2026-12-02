@@ -6,7 +6,8 @@ import { test as base, expect } from '@playwright/test';
 export const test = base.extend({
   context: async ({ context }, use) => {
     await context.addInitScript(() => {
-      speechSynthesis.speak = (u) => setTimeout(() => u.onend?.(), 20);
+      // Never fires `end`, as a browser with no voices does: the game's own wait ends the prompt.
+      speechSynthesis.speak = () => {};
       const play = HTMLMediaElement.prototype.play;
       HTMLMediaElement.prototype.play = function () { this.muted = true; return play.call(this); };
     });
