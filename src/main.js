@@ -105,6 +105,7 @@ function showGardenMenu() {
   activitySpot = 'garden';
   world.flyTo('garden');
   const open = gardenOpen();
+  $('menu').classList.remove('farm');
   $('menu').innerHTML =
     pick('Pop the sound', '🌼', 'act-pop') + pick('I spy', '🔎', 'act-ispy') +
     pick('Blend train', open.blend ? '🚂' : '🌱', 'act-blend', open.blend ? '' : 'asleep') + pick('Trace', '✏️', 'act-trace');
@@ -121,6 +122,7 @@ function showFarmMenu() {
   screen = 'farm';
   activitySpot = 'farm';
   world.flyTo('farm');
+  $('menu').classList.add('farm');
   $('menu').innerHTML = FARM_MENU.map((m) => pick(m.label, m.icon, `farm-${m.kind}`)).join('');
   FARM_MENU.forEach((m) => { $(`farm-${m.kind}`).onclick = () => startActivity(`farm-${m.kind}`); });
   show('menu', 'home');

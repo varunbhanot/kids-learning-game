@@ -192,26 +192,39 @@ for (const [name, size] of [['landscape phone', { width: 844, height: 390 }], ['
 }
 
 // Intent: approved plan - "a big home button" and tap targets of at least 72 px: on a short phone the farm menu stays in
-// one row below Home and Back, and every pick is at least 72 px.
+// one row below Home (Back is hidden while a menu shows), and every pick is at least 72 px.
 for (const size of [{ width: 740, height: 300 }, { width: 667, height: 300 }]) {
-  test(`the farm menu leaves Home and Back clear on a ${size.width}x${size.height} screen`, async ({ page }) => {
+  test(`the farm menu leaves Home clear on a ${size.width}x${size.height} screen`, async ({ page }) => {
     await page.setViewportSize(size);
     await openGame(page);
     await enterFarm(page);
     const boxes = await page.evaluate(() => [...document.querySelectorAll('#menu button')].map((b) => b.getBoundingClientRect().toJSON()));
-    const top = await page.evaluate(() => ['home', 'back'].map((id) => document.getElementById(id).getBoundingClientRect().toJSON()));
+    const home = await page.evaluate(() => document.getElementById('home').getBoundingClientRect().toJSON());
     expect(boxes).toHaveLength(7);
     for (const b of boxes) {
       expect(b.width).toBeGreaterThanOrEqual(72);
       expect(b.left).toBeGreaterThanOrEqual(0);
       expect(b.right).toBeLessThanOrEqual(size.width);
-      for (const t of top) expect(b.top).toBeGreaterThanOrEqual(t.bottom);
+      expect(b.top).toBeGreaterThanOrEqual(home.bottom);
     }
     // a tap at the middle of Home goes home, not into an activity
-    await page.mouse.click(top[0].x + top[0].width / 2, top[0].y + top[0].height / 2);
+    await page.mouse.click(home.x + home.width / 2, home.y + home.height / 2);
     await expect.poll(async () => (await state(page)).screen).toBe('island');
   });
 }
+
+// Intent: approved scope - the short-screen farm menu rule leaves the island and Sound Garden buttons as they were.
+test('island and Sound Garden picks stay 112 px wide on a short phone, even after a visit to the farm', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openGame(page);
+  const widths = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].map((b) => Math.round(b.getBoundingClientRect().width)), sel);
+  expect(await widths('#spots button')).toEqual([112, 112, 112]);
+  await enterFarm(page);
+  await page.click('#home');
+  await page.click('#spot-garden');
+  await expect.poll(async () => (await state(page)).screen).toBe('garden');
+  expect(await widths('#menu button')).toEqual([112, 112, 112, 112]);
+});
 
 // Intent: review finding - birds that fly away must not be removed from the next prompt.
 test('leaving and re-entering Birds fly while birds are leaving keeps all three birds of the new prompt', async ({ page }) => {
