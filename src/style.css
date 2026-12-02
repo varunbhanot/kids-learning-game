@@ -36,5 +36,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 #trace { position: absolute; inset: 0; pointer-events: none; }
 #trace canvas { pointer-events: auto; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #fffaf0f4; border-radius: 32px; box-shadow: 0 8px 30px #0003; touch-action: none; }
 #sleep .moon { font-size: 5rem; }
+/* On a short screen the seven farm picks stay in one row of 72 px picks so the menu never reaches the Home and Back buttons at the top. */
+@media (max-height: 400px) {
+  #ui > .dock { flex-wrap: nowrap; gap: 6px; }
+  .pick { width: 72px; min-height: 96px; padding: 6px 2px; font-size: .8rem; }
+  .pick .icon { font-size: 2.2rem; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 #ui > #parent { z-index: 10; }

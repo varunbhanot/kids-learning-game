@@ -72,14 +72,13 @@ test('Counting Farm journey: all seven activities, misses stay gentle, progress 
       await waitPrompt(page);
     }
     if (kind === 'feed') {
+      // one banana more than asked is always a miss, whatever number the first prompt draws
       const s = await state(page);
-      await tapCard(page, 'b0');
-      await tapCard(page, 'bunny'); // too few unless she asked for one
-      if (s.farm.need > 1) {
-        await expect.poll(async () => (await state(page)).farm.misses).toBe(1);
-        expect((await state(page)).farm.given).toBe(0);
-        await waitPrompt(page);
-      }
+      for (let i = 0; i <= s.farm.need; i++) await tapCard(page, `b${i}`);
+      await tapCard(page, 'bunny');
+      await expect.poll(async () => (await state(page)).farm.misses).toBe(1);
+      expect((await state(page)).farm.given).toBe(0);
+      await waitPrompt(page);
     }
     await playFarmPrompt(page, kind);
     if (first) { first = false; await shot(page, 'farm-next'); }
@@ -189,6 +188,28 @@ for (const [name, size] of [['landscape phone', { width: 844, height: 390 }], ['
     await playFarmPrompt(page, 'shape');
     expect((await state(page)).sinceSticker).toBe(2);
     await shot(page, `farm-${name.replace(' ', '-')}`);
+  });
+}
+
+// Intent: approved plan - "a big home button" and tap targets of at least 72 px: on a short phone the farm menu stays in
+// one row below Home and Back, and every pick is at least 72 px.
+for (const size of [{ width: 740, height: 300 }, { width: 667, height: 300 }]) {
+  test(`the farm menu leaves Home and Back clear on a ${size.width}x${size.height} screen`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openGame(page);
+    await enterFarm(page);
+    const boxes = await page.evaluate(() => [...document.querySelectorAll('#menu button')].map((b) => b.getBoundingClientRect().toJSON()));
+    const top = await page.evaluate(() => ['home', 'back'].map((id) => document.getElementById(id).getBoundingClientRect().toJSON()));
+    expect(boxes).toHaveLength(7);
+    for (const b of boxes) {
+      expect(b.width).toBeGreaterThanOrEqual(72);
+      expect(b.left).toBeGreaterThanOrEqual(0);
+      expect(b.right).toBeLessThanOrEqual(size.width);
+      for (const t of top) expect(b.top).toBeGreaterThanOrEqual(t.bottom);
+    }
+    // a tap at the middle of Home goes home, not into an activity
+    await page.mouse.click(top[0].x + top[0].width / 2, top[0].y + top[0].height / 2);
+    await expect.poll(async () => (await state(page)).screen).toBe('island');
   });
 }
 
