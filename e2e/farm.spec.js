@@ -1,6 +1,13 @@
-import { test, expect } from './test.js';
+import { test, expect } from './base.js';
 import fs from 'node:fs';
 import { state, openGame, waitPrompt, answerRight, answerWrong, tapCard, enterActivity, playOnePrompt, pickSticker, openParentCorner } from './helpers.js';
+
+// The farm's prompts lock and reopen between two polls when speech ends within a quarter second,
+// so the journeys miss taps. Speech that never ends, as in a browser with no voices, leaves the
+// game's own wait in charge. An instance stub wins over base.js's prototype stand-in, and is silent too.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => { speechSynthesis.speak = () => {}; });
+});
 
 const shot = async (page, name) => {
   // cards grow in over about a second; wait so the picture shows them whole

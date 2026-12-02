@@ -1,4 +1,4 @@
-import { test, expect } from './test.js';
+import { test, expect } from './base.js';
 import { state, openGame, enterActivity, openParentCorner, waitPrompt, drawLetter, pickSticker } from './helpers.js';
 
 // Intent: approved plan - device voices with a parent recorder; a missing voice is named
