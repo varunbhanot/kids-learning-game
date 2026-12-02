@@ -10,6 +10,12 @@ import { fileURLToPath } from 'node:url';
 import { fixedLines, clipKey } from '../src/audio/lines.js';
 import { MODEL, LANGUAGE_CODE, SPEAKERS, AUDITION, AUDITION_LINES } from './voice-config.mjs';
 
+// When --log <file> (or VOICES_LOG) names a file, every step is appended to it, so a run whose output is not shown can be read back.
+const LOG = process.argv.includes('--log') ? process.argv[process.argv.indexOf('--log') + 1] : process.env.VOICES_LOG;
+const trace = (m) => { if (LOG) appendFileSync(LOG, `${new Date().toISOString()} ${m}\n`); };
+trace(`start args=${process.argv.slice(2).join(' ')} key=${process.env.SARVAM_API_KEY ? 'set' : 'missing'}`);
+process.on('uncaughtException', (e) => { trace(`crashed: ${e.message}`); throw e; });
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'voice');
 const MANIFEST = join(OUT, 'manifest.json');
@@ -25,6 +31,7 @@ async function synthesize(text, lang, speaker, key) {
         output_audio_codec: 'mp3', speech_sample_rate: 22050, pace: 0.95,
       }),
     });
+    trace(`${lang} "${text.slice(0, 20)}" -> HTTP ${res.status}`);
     if (res.ok) {
       const { audios } = await res.json();
       return Buffer.concat(audios.map((a) => Buffer.from(a, 'base64')));
@@ -102,7 +109,7 @@ async function make({ dry }) {
   }
 }
 
-const args = process.argv.slice(2);
+const args = process.argv.slice(2).filter((a, i, all) => a !== '--log' && all[i - 1] !== '--log');
 if (args[0] === '--audition') {
   if (!args[1] || !process.env.SARVAM_API_KEY) throw new Error('Usage: SARVAM_API_KEY=... node scripts/make-voices.mjs --audition <folder>');
   await audition(args[1], process.env.SARVAM_API_KEY);
