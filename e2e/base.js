@@ -11,7 +11,7 @@ function silence() {
   // Replaces the native speak on the prototype: a spec's own stub on the instance still wins.
   SpeechSynthesis.prototype.speak = function speak(u) {
     probe.spoken.push(u?.text ?? '');
-    // as long as the cards need to finish popping in, as real speech is
+    // short, so a run is fast; waitPrompt, not this delay, waits for the cards to finish popping in
     setTimeout(() => { u?.onend?.(); }, 250);
   };
   SpeechSynthesis.prototype.cancel = function cancel() {};

@@ -11,7 +11,7 @@ const shot = async (page, name) => {
 const hindiVoice = (page) => page.addInitScript(() => {
   speechSynthesis.getVoices = () => [{ name: 'Local Hindi', lang: 'hi-IN', localService: true }, { name: 'Local English', lang: 'en-IN', localService: true }];
   window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
-  // long enough for the cards to finish popping in, as real speech is
+  // short, so a run is fast; waitPrompt, not this delay, waits for the cards to finish popping in
   speechSynthesis.speak = (u) => setTimeout(() => u.onend?.(), 250);
 });
 
