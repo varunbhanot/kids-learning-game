@@ -277,7 +277,9 @@ const farmApi = { world, say: (parts) => talk(parts), succeed: (misses, lead) =>
 async function onTraceDone(id, letter) {
   if (!alive(id) || !current || current.locked) return;
   current.locked = true;
+  world.cheer(8);
   await talk([{ text: rand(tx().cheer), lang: lang() }]);
+  world.cheer(0.6);
   await finishPrompt(id);
 }
 
@@ -323,7 +325,8 @@ function succeed(misses, lead = []) {
   const cheer = [...lead, { text: rand(tx().cheer), lang: lang() }];
   if (current.wordAfter) cheer.unshift({ text: current.target, lang: 'en' });
   if (current.afterWord) cheer.unshift(current.afterWord);
-  talk(cheer).then(() => finishPrompt(id));
+  world.cheer(8);
+  talk(cheer).then(() => { world.cheer(0.6); return finishPrompt(id); });
 }
 
 function onCard(cardId) {
