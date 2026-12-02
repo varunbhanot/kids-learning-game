@@ -40,8 +40,8 @@ or off). Practice adapts out of sight: 7 of 10 prompts are things she knows, and
 or a saved progress file. In the repository settings, set Pages source to GitHub Actions once.
 
 On the tablet, open the address once while online, then use Share, Add to Home Screen (Safari) or Install app (Chrome).
-A service worker caches every built file, so the game then plays with no network. A new publish replaces the
-cache on the next launch. Progress, settings and recordings stay in that browser only.
+A service worker caches every built file, so the game then plays with no network. Opening the game while online
+loads the newest publish, and the cache is replaced behind it; offline it opens the saved copy. Progress, settings and recordings stay in that browser only.
 
 ## Layout
 
