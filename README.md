@@ -7,15 +7,14 @@ A unicorn guide, Mithu, speaks every prompt. The **Sound Garden** (English phoni
 The Counting Farm has seven activities: feed the bunny (give N bananas while Mithu counts each one aloud),
 which number, more or less, ducks come (adding within 9), birds fly away (taking away within 9), finish a
 bead pattern, and find every shape at any size or turn. Mithu counts in English, or in Hindi (एक, दो, तीन)
-when the grown-up picks Hindi and the device has a Hindi voice. Counting reaches 20; numerals 1 to 9, then
+when the grown-up picks Hindi. Counting reaches 20; numerals 1 to 9, then
 10 up to the number range set in the grown-up corner (10, 20, 50 or 100; default 100). Each new number joins
 only after the earlier ones are steady, so numbers past 20 come late.
 
 Akshar Pond teaches the 13 स्वर, then the 33 व्यंजन and क्ष त्र ज्ञ श्र. She can catch a letter, find the
 picture that starts with a letter (कमल for क), trace it (top line last), join letters into two-letter words
 (जल, घर, नल, फल, कप, बस; they wake after 12 steady aksharas) and read आ matra words (राजा, गाना, पापा; they wake
-after 4 steady two-letter words). Mithu speaks Hindi when the device has a Hindi voice, otherwise roman names in
-English.
+after 4 steady two-letter words). Mithu speaks Hindi on every device, from her own clips.
 
 ```
 npm install
@@ -37,7 +36,7 @@ or off). Practice adapts out of sight: 7 of 10 prompts are things she knows, and
 
 `.github/workflows/pages.yml` publishes `dist/` to GitHub Pages on every push to `main`, after the unit tests and
 `node scripts/check-public.mjs dist`, which fails if a file carries an email address, a home-folder path, a recording
-or a saved progress file. In the repository settings, set Pages source to GitHub Actions once.
+or a saved progress file. The one recording it lets through is a voice clip: an `.mp3` listed in `public/voice/manifest.json`. In the repository settings, set Pages source to GitHub Actions once.
 
 On the tablet, open the address once while online, then use Share, Add to Home Screen (Safari) or Install app (Chrome).
 A service worker caches every built file, so the game then plays with no network. A new publish replaces the
@@ -49,13 +48,29 @@ cache on the next launch. Progress, settings and recordings stay in that browser
 - `src/data/` phonics and akshar content, tracing strokes and Mithu's words (English and Hindi)
 - `src/world/` three.js island, unicorn guide and choice cards
 - `src/activities/` finger tracing, the Akshar Pond prompts (`pond.js`) and the Counting Farm prompts (`farm.js`)
-- `src/audio/` device voices and parent-recorded clips (IndexedDB)
+- `src/audio/` Mithu's voice clips and device voices (`voice.js`), the list of every line she says (`lines.js`) and parent-recorded sounds (`clips.js`, IndexedDB)
+- `scripts/make-voices.mjs` makes the voice clips; `public/voice/` holds them and their manifest
 - `src/ui/parent.js` the grown-up corner (gate, settings, recorder, reset)
 
 ## Voices
 
-Device voices only. Device voices cannot say a pure "sss", so until a parent records the sound in the
-grown-up corner Mithu says "s, as in sun". Missing voices are named in the corner with how to add them.
+Every fixed line Mithu says is a pre-made clip from Sarvam's Bulbul v4 Flash voice, in English and in Hindi. The
+clips ship with the game (`public/voice/`, about 700 small MP3s listed in `manifest.json`), so they play offline and
+nothing is sent anywhere while a child plays. The device voice says only her name and any line without a clip, so
+the grown-up corner still names a missing device voice. A parent's recording of a letter plays before its clip.
+
+Counting sentences are whole clips up to 20. Past 20 a number is joined on: "Can you find the number" and
+"forty-five" are two clips played back to back.
+
+The clips are made once, on a computer, by `npm run voices`. It lists every line from the game's own strings and
+data (`src/audio/lines.js`), sends only the lines that have no clip yet, and writes the clips and manifest. A new
+line costs a few paise; `npm run voices -- --dry` counts the characters without spending any. It needs a Sarvam key
+in `SARVAM_API_KEY` (never in the game or the repository), and the voice named in `scripts/voice-config.mjs`; a new
+voice remakes every line and removes the old files once the whole set is made. Bulbul v4 Flash costs 2 rupees per
+1,000 characters; the whole set is about 12,900 characters.
+
+Device voices cannot say a pure "sss", and neither do the clips, so until a parent records the sound in the grown-up
+corner Mithu says "s, as in sun".
 Fonts (Andika, Noto Sans Devanagari, OFL-1.1) are bundled.
 
 ## Akshar tracing guides
