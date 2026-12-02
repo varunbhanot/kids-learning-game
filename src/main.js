@@ -383,6 +383,7 @@ if (new URLSearchParams(location.search).has('hooks')) {
   window.__mithu = {
     state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, kind: current?.kind ?? null, word: current?.wordBar ?? null, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [], aksharIntroduced: progress.subjects.akshar?.introduced ?? [] }),
     card: (cardId) => world.cardScreen(cardId),
+    cardsReady: () => (current?.round?.optionIds ?? []).every((id) => world.cardReady(id)),
     spoken: () => spoken().slice(),
     stickerSprites: () => world.stickerCount,
     settings: () => ({ ...settings }),

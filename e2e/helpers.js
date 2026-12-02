@@ -14,11 +14,11 @@ export async function enterActivity(page, name = 'pop') {
   await waitPrompt(page);
 }
 
-// A prompt is ready once Mithu has finished asking and cards can be tapped.
+// A prompt is ready once Mithu has finished asking and every card has finished popping in, so a tap lands on it.
 export async function waitPrompt(page) {
   await page.waitForFunction(() => {
     const s = window.__mithu.state();
-    return s.target && s.locked === false;
+    return s.target && s.locked === false && window.__mithu.cardsReady();
   }, null, { timeout: 30_000 });
 }
 
