@@ -20,11 +20,11 @@ test('speech in a run goes to the silent stand-in and a played clip is muted', a
 
 // A spec importing test from @playwright/test would speak aloud again, so every spec must use the silent base.
 test('every end-to-end spec takes its test from the silent base', () => {
-  const dir = new URL('.', import.meta.url).pathname;
+  const dir = new URL('.', import.meta.url);
   const specs = fs.readdirSync(dir).filter((f) => f.endsWith('.spec.js'));
   expect(specs.length).toBeGreaterThan(1);
   for (const f of specs) {
-    const src = fs.readFileSync(dir + f, 'utf8');
+    const src = fs.readFileSync(new URL(f, dir), 'utf8');
     expect(src, f).toMatch(/import \{[^}]*\btest\b[^}]*\} from '\.\/base\.js'/);
     expect(src, f).not.toMatch(/from '@playwright\/test'/);
   }
