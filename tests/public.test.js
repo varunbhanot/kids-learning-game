@@ -39,7 +39,7 @@ describe('public check', () => {
       expect(problemsIn('public/clips/s.mp3', null, clips, 'clips/s.mp3')).toEqual(['public/clips/s.mp3: a recording']);
     });
     it('does not mistake audio bytes for an email address, but does reject one outside a clip', () => {
-      const bytes = 'ID3 \u0001xx@yy.zz\u0002 audio';
+      const bytes = `ID3 \u0001${['xx', 'yy.zz'].join('@')}\u0002 audio`;
       expect(problemsIn('public/voice/en/ab12.mp3', bytes, clips, 'voice/en/ab12.mp3')).toEqual([]);
       expect(problemsIn('src/data/note.js', bytes, clips)).toEqual(['src/data/note.js: an email address']);
     });
