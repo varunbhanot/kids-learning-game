@@ -11,7 +11,8 @@ import { createRound, tap } from './engine/round.js';
 import { loadProgress, saveProgress, subjectOf, countPrompt, freshProgress, clearProgress } from './engine/progress.js';
 import { loadSettings, saveSettings } from './engine/settings.js';
 import { createWindDown, markPlaying, checkAtRoundEnd } from './engine/winddown.js';
-import { say, stopSpeaking, spoken, playedClips, voiceStatus, findVoice, manifestReady } from './audio/voice.js';
+import { say, stopSpeaking, spoken, playedClips, canSpeak, findVoice, manifestReady } from './audio/voice.js';
+import { exampleWord, soundLine } from './audio/lines.js';
 import { listClipKeys } from './audio/clips.js';
 import { mountTrace } from './activities/trace.js';
 import { FARM_MENU, buildFarmPrompt } from './activities/farm.js';
@@ -38,7 +39,7 @@ refreshClips();
 // Hindi needs a Hindi voice or the shipped Hindi clips; without either Mithu speaks English so she hears every prompt.
 // In Akshar Pond Mithu speaks Hindi whenever she can; the parent setting covers the rest.
 const inPond = () => screen === 'pond' || POND_KINDS.some((k) => screen === `activity:${k}`);
-const lang = () => ((settings.language === 'hi' || inPond()) && voiceStatus().hi ? 'hi' : 'en');
+const lang = () => ((settings.language === 'hi' || inPond()) && canSpeak('hi') ? 'hi' : 'en');
 const tx = () => t(lang());
 // Her name is the one thing the device voice says inside a Sarvam line; the words around it are clips.
 function named(lead, tail, whole) {
@@ -51,7 +52,6 @@ const order = () => (settings.order === 'abc' ? ABC_ORDER : JOLLY_ORDER);
 const phonics = () => subjectOf(progress, 'phonics', order());
 const persist = () => saveProgress(progress);
 const rand = (list) => list[Math.floor(Math.random() * list.length)];
-const exampleWord = (l) => FIRST_SOUND_WORDS[l]?.word ?? 'box';
 
 // ---- screen state -------------------------------------------------------
 let screen = 'island';
@@ -171,9 +171,9 @@ function blendEligible() {
 // "s, as in sun": letter and word go to the English voice, the joining word to the Hindi one.
 function soundParts(letter) {
   const word = exampleWord(letter);
-  if (clipKeys.has(letter)) return [{ clip: letter, fallback: `${letter}, ${t('en').soundJoin} ${word}` }];
+  if (clipKeys.has(letter)) return [{ clip: letter, fallback: soundLine(letter) }];
   if (lang() === 'hi') return [{ text: letter, lang: 'en' }, { text: t('hi').soundJoin, lang: 'hi' }, { text: word, lang: 'en' }];
-  return [{ text: `${letter}, ${t('en').soundJoin} ${word}`, lang: 'en' }];
+  return [{ text: soundLine(letter), lang: 'en' }];
 }
 const letterPart = (letter) => (clipKeys.has(letter) ? { clip: letter, fallback: letter } : { text: letter, lang: 'en' });
 
@@ -196,7 +196,7 @@ async function nextPondPrompt(activity, id) {
     akshar: subjectInfo('akshar').sub,
     join: activity === 'join' ? subjectInfo('join').sub : null,
     matra: activity === 'matra' ? subjectInfo('matra').sub : null,
-    hi: !!voiceStatus().hi,
+    hi: canSpeak('hi'),
     clips: clipKeys,
   });
   if (p.wordBar) { $('wordbar').textContent = p.wordBar; show('wordbar'); } else hide('wordbar');

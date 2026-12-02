@@ -64,3 +64,6 @@ export function soundsAlike(a, b, hindiVoice) {
   if (hindiVoice) return ALIKE.some((g) => g.includes(a) && g.includes(b));
   return AKSHAR[a].r === AKSHAR[b].r;
 }
+
+// Syllables of a word made of consonants with an optional आ matra: जल -> ज, ल; राजा -> रा, जा.
+export const syllables = (word) => word.match(/[क-ह]ा?/g) ?? [];

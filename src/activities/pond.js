@@ -1,4 +1,4 @@
-import { AKSHAR, JOIN_WORDS, MATRA_WORDS, eligibleWords, soundsAlike } from '../data/akshar.js';
+import { AKSHAR, JOIN_WORDS, MATRA_WORDS, eligibleWords, soundsAlike, syllables } from '../data/akshar.js';
 import { t } from '../data/strings.js';
 import { pickNext, choicesFor, steadyCount, stepOf, STEADY } from '../engine/adaptive.js';
 import { DEVANAGARI } from '../world/textures.js';
@@ -13,8 +13,7 @@ const steadyOf = (sub) => (sub ? steadyCount(sub) : 0);
 
 // Roman sound of one syllable for the English fallback: ज -> ja, रा -> raa.
 export const romanSyllable = (syl) => AKSHAR[syl[0]].r + (syl.length > 1 ? 'a' : '');
-// Syllables of a word made of consonants with an optional आ matra: जल -> ज, ल; राजा -> रा, जा.
-export const syllables = (word) => word.match(/[क-ह]ा?/g) ?? [];
+export { syllables };
 
 export const aksharMet = (progress) => new Set(progress.subjects.akshar?.introduced ?? []);
 export const joinWords = (progress) => eligibleWords(JOIN_WORDS, aksharMet(progress));
@@ -31,7 +30,7 @@ export function pondOpen(progress) {
 const cardOf = (items, build) => items.map((x, i) => ({ ...build(x), petal: PETALS[i % PETALS.length] }));
 
 // One prompt of a pond activity. `subjects` are { akshar, join, matra } progress subjects, `hi`
-// says an on-device Hindi voice exists. Returns the target, the cards and what Mithu says.
+// says Mithu can speak Hindi (a device voice, or the clips the game ships). Returns the target, the cards and what Mithu says.
 export function pondPrompt(kind, { akshar, join, matra, hi, clips = null, rng = Math.random }) {
   const lang = hi ? 'hi' : 'en';
   const tx = t(lang);

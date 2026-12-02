@@ -3,7 +3,7 @@
 import { STRINGS } from '../data/strings.js';
 import { EN_WORDS, HI_WORDS, WHOLE_SENTENCE_MAX } from '../data/numbers.js';
 import { FIRST_SOUND_WORDS, BLEND_WORDS, ABC_ORDER } from '../data/phonics.js';
-import { AKSHAR, JOIN_WORDS, MATRA_WORDS } from '../data/akshar.js';
+import { AKSHAR, JOIN_WORDS, MATRA_WORDS, syllables } from '../data/akshar.js';
 
 export const clipKey = (lang, text) => `${lang}|${text}`;
 
@@ -37,6 +37,10 @@ export function resolveClips(text, lang, has) {
   return keys.every(has) ? keys : null;
 }
 
+// The garden's "s, as in sun" line; the picture word falls back to box where a letter has none (x).
+export const exampleWord = (letter) => FIRST_SOUND_WORDS[letter]?.word ?? 'box';
+export const soundLine = (letter) => `${letter}, ${STRINGS.en.soundJoin} ${exampleWord(letter)}`;
+
 const SINGLE = ['gardenWelcome', 'popAsk', 'ispyAsk', 'blendTail', 'traceAsk', 'tryAgain', 'glow', 'stickerAsk', 'stickerPlaced',
   'friendSleeping', 'soundJoin', 'pondWelcome', 'catchAsk', 'firstAsk', 'joinAsk', 'joinLetters', 'joinTail', 'matraAsk',
   'pondTraceAsk', 'fromWord', 'helloLead', 'helloTail', 'sunsetLead', 'sunsetTail'];
@@ -69,8 +73,7 @@ export function fixedLines() {
   }
   // The garden's letters and picture words, spoken by the English voice, in both framings.
   for (const l of ABC_ORDER) {
-    const w = FIRST_SOUND_WORDS[l]?.word ?? 'box';
-    add('en', l); add('en', `${l}, ${STRINGS.en.soundJoin} ${w}`); add('en', w);
+    add('en', l); add('en', soundLine(l)); add('en', exampleWord(l));
   }
   BLEND_WORDS.forEach((b) => add('en', b.word));
   // Akshar Pond is always Hindi.
@@ -80,7 +83,7 @@ export function fixedLines() {
   }
   for (const w of [...JOIN_WORDS, ...MATRA_WORDS]) {
     add('hi', w.word);
-    (w.word.match(/[क-ह]ा?/g) ?? []).forEach((s) => add('hi', s));
+    syllables(w.word).forEach((s) => add('hi', s));
   }
   return [...out.en].map((text) => ({ lang: 'en', text })).concat([...out.hi].map((text) => ({ lang: 'hi', text })));
 }

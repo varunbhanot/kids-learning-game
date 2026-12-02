@@ -38,6 +38,11 @@ describe('public check', () => {
       expect(problemsIn('public/voice/en/x.wav', null, clips, 'voice/en/x.wav')).toEqual(['public/voice/en/x.wav: a recording']);
       expect(problemsIn('public/clips/s.mp3', null, clips, 'clips/s.mp3')).toEqual(['public/clips/s.mp3: a recording']);
     });
+    it('does not mistake audio bytes for an email address, but does reject one outside a clip', () => {
+      const bytes = 'ID3 \u0001xx@yy.zz\u0002 audio';
+      expect(problemsIn('public/voice/en/ab12.mp3', bytes, clips, 'voice/en/ab12.mp3')).toEqual([]);
+      expect(problemsIn('src/data/note.js', bytes, clips)).toEqual(['src/data/note.js: an email address']);
+    });
     it('rejects a listed clip whose bytes carry a home-folder path, and one in the built folder that is not listed', () => {
       const dir = mkdtempSync(join(tmpdir(), 'voice-'));
       const rel = (p) => join(dir, p);

@@ -20,7 +20,7 @@ export const HI_WORDS = [
   'सौ',
 ];
 
-// The first number that is said joined to its sentence from a separate clip.
+// The largest number whose sentence is one whole clip; past it the number word is a clip of its own, joined on.
 export const WHOLE_SENTENCE_MAX = 20;
 
 export function numberWord(n, lang) {

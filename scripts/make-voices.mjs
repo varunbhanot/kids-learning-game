@@ -4,7 +4,7 @@
 //   node scripts/make-voices.mjs --dry       count the characters a run would send, spend nothing
 //   node scripts/make-voices.mjs --audition <folder>   four candidate voices say three test lines into <folder>
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fixedLines, clipKey } from '../src/audio/lines.js';
@@ -41,29 +41,41 @@ const spend = (chars) => `${chars} characters, about ₹${(chars * RUPEES_PER_CH
 async function audition(folder, key) {
   mkdirSync(folder, { recursive: true });
   let chars = 0;
-  for (const [name, speakers] of Object.entries(AUDITION)) {
-    for (const line of AUDITION_LINES) {
-      const audio = await synthesize(line.text, line.lang, speakers[line.lang], key);
-      writeFileSync(join(folder, `${name}-${line.id}.mp3`), audio);
-      chars += line.text.length;
+  // The log is written after every call, so a run whose output was lost can be reconciled from the folder.
+  const log = (m) => { console.log(m); appendFileSync(join(folder, 'log.txt'), m + '\n'); };
+  try {
+    for (const [name, speakers] of Object.entries(AUDITION)) {
+      for (const line of AUDITION_LINES) {
+        const audio = await synthesize(line.text, line.lang, speakers[line.lang], key);
+        writeFileSync(join(folder, `${name}-${line.id}.mp3`), audio);
+        chars += line.text.length;
+        log(`${name}-${line.id}: ${line.text.length} characters sent`);
+      }
     }
+  } catch (e) {
+    log(`stopped: ${e.message}`);
+    throw e;
+  } finally {
+    log(`Audition spent ${spend(chars)}.`);
   }
-  console.log(`Audition spent ${spend(chars)}.`);
 }
 
 async function make({ dry }) {
-  if (!SPEAKERS) throw new Error('Pick a voice first: set SPEAKERS in scripts/voice-config.mjs.');
   const previous = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')) : { clips: {} };
-  const sameVoice = previous.model === MODEL && previous.speakers?.en === SPEAKERS.en && previous.speakers?.hi === SPEAKERS.hi;
+  const sameVoice = !!SPEAKERS && previous.model === MODEL && previous.speakers?.en === SPEAKERS.en && previous.speakers?.hi === SPEAKERS.hi;
+  // A new voice remakes every line, so the old voice's files go too; otherwise they would be built and published unlisted.
+  if (!sameVoice && !dry) for (const file of Object.values(previous.clips ?? {})) rmSync(join(OUT, file), { force: true });
   const clips = sameVoice ? { ...previous.clips } : {};
   const lines = fixedLines();
   const wanted = new Set(lines.map((l) => clipKey(l.lang, l.text)));
   // Lines the game no longer says leave the manifest and the folder, so the build never ships a stale clip.
-  for (const [k, file] of Object.entries(clips)) if (!wanted.has(k)) { rmSync(join(OUT, file), { force: true }); delete clips[k]; }
+  for (const [k, file] of Object.entries(clips)) if (!wanted.has(k)) { if (!dry) rmSync(join(OUT, file), { force: true }); delete clips[k]; }
   const todo = lines.filter((l) => !clips[clipKey(l.lang, l.text)] || !existsSync(join(OUT, clips[clipKey(l.lang, l.text)])));
   const chars = todo.reduce((a, l) => a + l.text.length, 0);
   console.log(`${lines.length} lines, ${todo.length} to make: ${spend(chars)}.`);
-  if (dry || !todo.length) return;
+  if (dry) return;
+  if (!SPEAKERS) throw new Error('Pick a voice first: set SPEAKERS in scripts/voice-config.mjs.');
+  if (!todo.length) return;
   const key = process.env.SARVAM_API_KEY;
   if (!key) throw new Error('SARVAM_API_KEY is not set.');
   let made = 0;

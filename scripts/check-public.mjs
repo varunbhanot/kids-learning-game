@@ -29,7 +29,8 @@ export function problemsIn(path, text, clips = new Set(), servedAs = path) {
   if (RECORDING.test(path) && !isClip) out.push(`${path}: a recording`);
   if (PROGRESS.test(path)) out.push(`${path}: a saved progress or settings file`);
   if (text !== null) {
-    if (!ALLOWED_EMAIL_FILES.test(path) && EMAIL.test(text)) out.push(`${path}: an email address`);
+    // Audio bytes match the email pattern by chance, so a clip is checked for a home-folder path only.
+    if (!isClip && !ALLOWED_EMAIL_FILES.test(path) && EMAIL.test(text)) out.push(`${path}: an email address`);
     if (HOME_PATH.test(text)) out.push(`${path}: a home-folder path`);
   }
   return out;
@@ -45,7 +46,7 @@ export function scan(paths, { clips = new Set(), roots = ['public'] } = {}) {
   const served = (p) => { const r = roots.find((d) => p.startsWith(`${d}/`)); return r ? p.slice(r.length + 1) : p; };
   return paths.flatMap((p) => {
     const asClip = clips.has(served(p)) && /\.mp3$/i.test(p);
-    // A clip is audio, but its bytes are still read as text so a path or address inside one is caught.
+    // A clip is audio, but its bytes are still read as text so a home-folder path inside one is caught.
     const text = asClip ? readFileSync(p, 'latin1') : BINARY.test(p) ? null : readFileSync(p, 'utf8');
     return problemsIn(p, text, clips, served(p));
   });

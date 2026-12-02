@@ -32,9 +32,14 @@ export function findVoice(lang) {
 
 export function voiceStatus() {
   refresh();
-  // A shipped clip voice counts as a voice for its language, so Hindi needs no Hindi voice on the device.
-  const clipVoice = (lang) => (hasClipsFor(lang) ? { clips: true, lang: lang === 'hi' ? 'hi-IN' : 'en-IN', name: 'Mithu clips' } : null);
-  return { available: !!synth, en: findVoice('en') ?? clipVoice('en'), hi: findVoice('hi') ?? clipVoice('hi') };
+  return { available: !!synth, en: findVoice('en'), hi: findVoice('hi') };
+}
+
+// Mithu can speak a language when the device has a voice for it or the game ships clips in it. Only the
+// language she speaks is chosen from this; the grown-up corner still reports device voices alone.
+export function canSpeak(lang) {
+  refresh();
+  return !!findVoice(lang) || hasClipsFor(lang);
 }
 
 let current = { cancel: null };

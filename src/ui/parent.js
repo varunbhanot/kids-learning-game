@@ -29,7 +29,7 @@ export function missingVoiceHelp(status) {
   if (!status.available) lines.push('This browser cannot speak. Try Safari or Chrome.');
   else {
     if (!status.en) lines.push('No on-device English voice was found (online voices are never used). On a Mac or iPad: Settings, Accessibility, Spoken Content, System Voice, Manage Voices, then add an English (India) voice.');
-    if (!status.hi) lines.push('No on-device Hindi voice was found. Add Hindi (India) in the same place, for example Lekha. Until then Mithu speaks English even when Hindi is chosen.');
+    if (!status.hi) lines.push("No on-device Hindi voice was found. Mithu's own Hindi lines still play, but a name or a line without a clip needs one. Add Hindi (India) in the same place, for example Lekha.");
   }
   return lines;
 }
@@ -100,10 +100,10 @@ export function openParent(root, ctx) {
       <p class="note">English: ${status.en ? esc(status.en.name + ' (' + status.en.lang + ')') : 'none'}. Hindi: ${status.hi ? esc(status.hi.name + ' (' + status.hi.lang + ')') : 'none'}.</p>
       ${help.map((h) => `<p class="warn" data-testid="voice-help">${esc(h)}</p>`).join('')}
       <h3>Record the sounds</h3>
-      <p class="note">Device voices cannot say a pure sound like "sss". Until you record one, Mithu says "s, as in sun". Tap Record, say the sound once (up to 3 seconds). Recordings stay on this device.</p>
+      <p class="note">Mithu's voice cannot say a pure sound like "sss". Until you record one, Mithu says "s, as in sun". Tap Record, say the sound once (up to 3 seconds). Recordings stay on this device.</p>
       <div class="clips">${ABC_ORDER.map(clipRow).join('')}</div>
       <h3>Record the Hindi letters</h3>
-      <p class="note">Say each akshar once, as its name (up to 3 seconds). Mithu plays your recording in Akshar Pond; until then the device's Hindi voice, or English with roman names, says it.</p>
+      <p class="note">Say each akshar once, as its name (up to 3 seconds). Mithu plays your recording in Akshar Pond; until then her own Hindi voice says it.</p>
       <div class="clips" lang="hi">${AKSHAR_ORDER.map(clipRow).join('')}</div>
       <h3>What she has met</h3>
       <p class="note">Sounds met: ${esc(met)}<br>Sounds steady: ${esc(steady)}<br>Aksharas met: ${esc(akMet)}<br>Aksharas steady: ${esc(akSteady)}<br>Counting Farm: ${esc(farmSummary(ctx.progress))}<br>Stickers: ${ctx.progress.stickers.length}</p>
