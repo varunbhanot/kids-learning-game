@@ -3,6 +3,9 @@
 import { test, expect } from './base.js';
 import { state, openGame, waitPrompt } from './helpers.js';
 
+// The worker answers requests before page.route can see them, so the fallback journeys run without it.
+const withoutWorker = { serviceWorkers: 'block' };
+
 const setName = (page, name) => page.addInitScript((n) => {
   if (!localStorage.getItem('mithu.settings.v1')) localStorage.setItem('mithu.settings.v1', JSON.stringify({ name: n }));
 }, name);
@@ -44,21 +47,25 @@ test('Akshar Pond speaks Hindi clips on a device with no voices at all', async (
   expect(await deviceSpeech(page)).toEqual([]);
 });
 
-test('a line with no clip falls back to the device voice', async ({ page }) => {
-  await page.route('**/voice/manifest.json', (r) => r.fulfill({ json: { clips: {} } }));
-  await page.addInitScript(() => { speechSynthesis.getVoices = () => [{ name: 'Local English', lang: 'en-IN', localService: true }]; });
-  await openGame(page);
-  await page.click('#scene');
-  await expect.poll(async () => (await deviceSpeech(page)).length).toBe(1);
-  expect(await deviceSpeech(page)).toEqual(['Hello! I am Mithu. Where shall we play?']);
-  expect(await played(page)).toEqual([]);
-});
+test.describe('fallbacks', () => {
+  test.use(withoutWorker);
+  test('a line with no clip falls back to the device voice', async ({ page }) => {
+    await page.route('**/voice/manifest.json', (r) => r.fulfill({ json: { clips: {} } }));
+    await page.addInitScript(() => { speechSynthesis.getVoices = () => [{ name: 'Local English', lang: 'en-IN', localService: true }]; });
+    await openGame(page);
+    await page.click('#scene');
+    await expect.poll(async () => (await deviceSpeech(page)).length).toBe(1);
+    expect(await deviceSpeech(page)).toEqual(['Hello! I am Mithu. Where shall we play?']);
+    expect(await played(page)).toEqual([]);
+  });
 
-test('a clip that cannot be fetched falls back to the device voice', async ({ page }) => {
-  await page.route('**/voice/en/*.mp3', (r) => r.abort());
-  await page.addInitScript(() => { speechSynthesis.getVoices = () => [{ name: 'Local English', lang: 'en-IN', localService: true }]; });
-  await openGame(page);
-  await page.click('#scene');
-  await expect.poll(async () => (await deviceSpeech(page)).length).toBe(1);
-  expect(await state(page)).toMatchObject({ screen: 'island' });
+  test('a clip that cannot be fetched falls back to the device voice', async ({ page }) => {
+    await page.route('**/voice/en/*.mp3', (r) => r.abort());
+    await page.addInitScript(() => { speechSynthesis.getVoices = () => [{ name: 'Local English', lang: 'en-IN', localService: true }]; });
+    await openGame(page);
+    await page.click('#scene');
+    await expect.poll(async () => (await deviceSpeech(page)).length).toBe(1);
+    expect(await deviceSpeech(page)).toEqual(['Hello! I am Mithu. Where shall we play?']);
+    expect(await played(page)).toEqual([]);
+  });
 });

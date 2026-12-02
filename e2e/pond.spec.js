@@ -99,8 +99,9 @@ test('Akshar Pond journey: catch the letter, miss twice, sticker after 5, reload
   fs.writeFileSync(`${process.env.EVIDENCE ?? '/tmp'}/pond-requests.log`, requests.join('\n'));
 });
 
-// Intent: with no Hindi voice on the device Mithu still says every prompt, in English with roman names.
-test('without a Hindi voice the pond speaks roman names in English', async ({ page }) => {
+// Intent: with no Hindi voice and no Hindi clips Mithu still says every prompt, in English with roman names.
+test('without a Hindi voice or clips the pond speaks roman names in English', async ({ page }) => {
+  await page.route('**/voice/manifest.json', (r) => r.fulfill({ json: { clips: {} } }));
   // Stand-in: a computer with no installed voices (real voices vary per device).
   await page.addInitScript(() => { speechSynthesis.getVoices = () => []; });
   await openGame(page);

@@ -8,7 +8,10 @@ import { farmOrder, FARM_KINDS } from '../src/engine/numeracy.js';
 import { buildFarmPrompt } from '../src/activities/farm.js';
 import { STRINGS } from '../src/data/strings.js';
 import { EN_WORDS, HI_WORDS } from '../src/data/numbers.js';
-import { clipKey, fixedLines, resolveClips, splitAtNumber } from '../src/audio/lines.js';
+import { AKSHAR_ORDER, JOIN_WORDS, MATRA_WORDS } from '../src/data/akshar.js';
+import { POND_KINDS, pondPrompt } from '../src/activities/pond.js';
+import { STEADY } from '../src/engine/adaptive.js';
+import { exampleWord, soundLine, clipKey, fixedLines, resolveClips, splitAtNumber } from '../src/audio/lines.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const manifest = JSON.parse(readFileSync(`${root}public/voice/manifest.json`, 'utf8'));
@@ -45,6 +48,39 @@ describe('every line has a clip', () => {
       }
     }
     expect([...unresolved]).toEqual([]);
+  });
+
+  // The pond builds its sentences in pond.js, so run the real builder for every kind and letter, with and without a parent recording.
+  it('every sentence a pond prompt speaks in Hindi resolves to clips', () => {
+    const subject = (ids, steady) => {
+      const sub = createSubject(ids);
+      for (const id of ids) { sub.introduced.includes(id) || sub.introduced.push(id); sub.items[id] ??= { step: 0, seen: 0, right: 0, missed: 0 }; }
+      ids.slice(0, steady).forEach((id) => { sub.items[id].step = STEADY; });
+      return sub;
+    };
+    const unresolved = new Set();
+    for (const kind of POND_KINDS) {
+      for (const [steady, clips] of [[0, null], [99, null], [0, new Set(AKSHAR_ORDER.slice(0, 20))]]) {
+        const rng = lcg(7);
+        for (let i = 0; i < 200; i++) {
+          const p = pondPrompt(kind, {
+            akshar: subject(AKSHAR_ORDER, steady),
+            join: subject(JOIN_WORDS.map((w) => w.word), steady),
+            matra: subject(MATRA_WORDS.map((w) => w.word), steady),
+            hi: true, clips, rng,
+          });
+          [...p.parts, ...(p.afterWord ? [p.afterWord] : [])].filter((x) => x.text)
+            .forEach((x) => resolveClips(x.text, x.lang, has) || unresolved.add(`${kind}: ${x.text}`));
+        }
+      }
+    }
+    expect([...unresolved]).toEqual([]);
+  });
+
+  it('the garden sound line is the one the game says, and x falls back to the box picture word', () => {
+    expect(soundLine('s')).toBe('s, as in sun');
+    expect(exampleWord('x')).toBe('box');
+    expect(has(clipKey('en', soundLine('x')))).toBe(true);
   });
 
   it('a line without a clip resolves to nothing, so the device voice speaks it', () => {

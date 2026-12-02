@@ -4,7 +4,7 @@
 //   node scripts/make-voices.mjs --dry       count the characters a run would send, spend nothing
 //   node scripts/make-voices.mjs --audition <folder>   four candidate voices say three test lines into <folder>
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fixedLines, clipKey } from '../src/audio/lines.js';
@@ -23,7 +23,7 @@ const RUPEES_PER_CHARACTER = 2 / 1000;
 
 async function synthesize(text, lang, speaker, key) {
   for (let attempt = 0; attempt < 5; attempt++) {
-    const res = await fetch('https://api.sarvam.ai/text-to-speech', {
+    const res = await fetch(process.env.SARVAM_URL ?? 'https://api.sarvam.ai/text-to-speech', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'api-subscription-key': key },
       body: JSON.stringify({
@@ -67,24 +67,27 @@ async function audition(folder, key) {
   }
 }
 
+// Every mp3 under public/voice that the manifest does not list. They are removed only once a run has made
+// the whole set, so a run that stops early (no key, a refusal, credits gone) never takes clips away.
+function unlisted(clips) {
+  const listed = new Set(Object.values(clips));
+  return ['en', 'hi'].flatMap((d) => (existsSync(join(OUT, d)) ? readdirSync(join(OUT, d)) : []).map((f) => `${d}/${f}`)).filter((f) => !listed.has(f));
+}
+
 async function make({ dry }) {
   const previous = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')) : { clips: {} };
   const sameVoice = !!SPEAKERS && previous.model === MODEL && previous.speakers?.en === SPEAKERS.en && previous.speakers?.hi === SPEAKERS.hi;
-  // A new voice remakes every line, so the old voice's files go too; otherwise they would be built and published unlisted.
-  if (!sameVoice && !dry) for (const file of Object.values(previous.clips ?? {})) rmSync(join(OUT, file), { force: true });
-  const clips = sameVoice ? { ...previous.clips } : {};
   const lines = fixedLines();
   const wanted = new Set(lines.map((l) => clipKey(l.lang, l.text)));
-  // Lines the game no longer says leave the manifest and the folder, so the build never ships a stale clip.
-  for (const [k, file] of Object.entries(clips)) if (!wanted.has(k)) { if (!dry) rmSync(join(OUT, file), { force: true }); delete clips[k]; }
+  // A new voice remakes every line; a line the game no longer says is not kept.
+  const clips = Object.fromEntries(Object.entries(sameVoice ? previous.clips : {}).filter(([k]) => wanted.has(k)));
   const todo = lines.filter((l) => !clips[clipKey(l.lang, l.text)] || !existsSync(join(OUT, clips[clipKey(l.lang, l.text)])));
   const chars = todo.reduce((a, l) => a + l.text.length, 0);
   console.log(`${lines.length} lines, ${todo.length} to make: ${spend(chars)}.`);
   if (dry) return;
   if (!SPEAKERS) throw new Error('Pick a voice first: set SPEAKERS in scripts/voice-config.mjs.');
-  if (!todo.length) return;
-  const key = process.env.SARVAM_API_KEY;
-  if (!key) throw new Error('SARVAM_API_KEY is not set.');
+  const key = todo.length ? process.env.SARVAM_API_KEY : null;
+  if (todo.length && !key) throw new Error('SARVAM_API_KEY is not set.');
   let made = 0;
   let sent = 0;
   const save = () => {
@@ -104,9 +107,11 @@ async function make({ dry }) {
       if (++made % 25 === 0) { save(); console.log(`${made}/${todo.length}`); }
     }
   } finally {
-    save();
+    // A run whose first call failed made nothing, so the manifest it found stays as it was.
+    if (made || !todo.length) save();
     console.log(`Made ${made} clips; spent ${spend(sent)}.`);
   }
+  for (const f of unlisted(clips)) rmSync(join(OUT, f), { force: true });
 }
 
 const args = process.argv.slice(2).filter((a, i, all) => a !== '--log' && all[i - 1] !== '--log');

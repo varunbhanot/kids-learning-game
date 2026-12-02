@@ -4,6 +4,7 @@ import { state, openGame, enterActivity, openParentCorner, waitPrompt, drawLette
 // Intent: approved plan - device voices with a parent recorder; a missing voice is named
 // with how to add it. Headless Chromium has no device voices, so the missing-voice help shows.
 test('parent corner names a missing voice and a recorded sound replaces the spoken one', async ({ page }) => {
+  await page.route('**/voice/manifest.json', (r) => r.fulfill({ json: { clips: {} } }));
   await page.addInitScript(() => {
     // Stand-in: a computer with no installed voices (real voices vary per device).
     speechSynthesis.getVoices = () => [];
@@ -58,9 +59,10 @@ test('a denied microphone shows a plain message', async ({ page }) => {
   await expect(page.locator('.clip[data-letter=s] [data-act=play]')).toHaveCount(0);
 });
 
-// Intent: plan - "Nothing leaves the device"; review fix - only on-device voices are used, and with
+// Intent: plan - "Nothing leaves the device"; review fix - only on-device voices are used, and with no clips and
 // no on-device Hindi voice Mithu speaks English so every prompt is still heard.
 test('an online-only Hindi voice is never used and Mithu speaks English instead', async ({ page }) => {
+  await page.route('**/voice/manifest.json', (r) => r.fulfill({ json: { clips: {} } }));
   await page.addInitScript(() => {
     // Stand-in voice list: the only Hindi voice is an online one.
     speechSynthesis.getVoices = () => [{ name: 'Online Hindi', lang: 'hi-IN', localService: false }];
