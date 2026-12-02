@@ -1,5 +1,5 @@
 // Intent (approved plan, piece D): the game "installs to the tablet's home screen and plays offline".
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base.js';
 import { state } from './helpers.js';
 
 test('installable manifest, then the island loads with the network off', async ({ page, context }) => {

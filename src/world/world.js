@@ -361,6 +361,8 @@ export function createWorld(canvas) {
     return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
   };
   const cardIds = () => cards.map((c) => c.id);
+  // A card still popping in is drawn too small to be hit; tests wait on this before tapping.
+  const cardReady = (id) => { const c = cardById(id); return !!c && c.mesh.scale.x >= c.full * 0.95; };
   const cardScreen = (id) => { const c = cardById(id); return c ? screenOf(c.mesh) : null; };
 
   function frame(dt) {
@@ -420,6 +422,6 @@ export function createWorld(canvas) {
   return {
     flyTo, showCards, addCards, moveCard, flyAway,
     clearStage, wiggle, bloom, glow, addSticker, clearStickers, setNight, setTalking, pick,
-    cardScreen, cardIds, get stickerCount() { return stickerGroup.children.length; },
+    cardScreen, cardIds, cardReady, get stickerCount() { return stickerGroup.children.length; },
   };
 }

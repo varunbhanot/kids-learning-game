@@ -2,9 +2,11 @@ import { test, expect } from './base.js';
 import fs from 'node:fs';
 import { state, openGame, waitPrompt, answerRight, answerWrong, tapCard, enterActivity, playOnePrompt, pickSticker, openParentCorner } from './helpers.js';
 
-// The farm's prompts lock and reopen between two polls when speech ends within a quarter second,
-// so the journeys miss taps. Speech that never ends, as in a browser with no voices, leaves the
-// game's own wait in charge. An instance stub wins over base.js's prototype stand-in, and is silent too.
+// base.js ends speech after 250 ms, but a farm card takes about 1.2 s to grow in and a tap on a
+// half-grown card is lost. Speech that never ends leaves voice.js's guard (1.5 s plus 120 ms a
+// character) in charge, which outlasts the growth. waitPrompt's cardsReady check covers numeral,
+// compare, add, take and pattern rounds, but feed and shape prompts have no round to check, so
+// the override stays for them. An instance stub wins over base.js's prototype stand-in and is silent too.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { speechSynthesis.speak = () => {}; });
 });
