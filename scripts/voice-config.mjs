@@ -21,5 +21,5 @@ export const AUDITION_LINES = [
 
 // Clips are 128 kbps mono (16,000 bytes a second). Sarvam once returned a 63 s clip, mostly silence, for a
 // 37-character line. The limit is 4 s plus 0.3 s a character, never past the seconds the game waits for a clip
-// (normal Hindi reads about 0.17 s a character), so a clip over it would be cut off by the game anyway.
+// (normal Hindi reads about 0.17 s a character), so the game would stop waiting for a clip over it.
 export const maxClipBytes = (text) => Math.round(16000 * Math.min(MAX_CLIP_SECONDS, 4 + 0.3 * text.length));
