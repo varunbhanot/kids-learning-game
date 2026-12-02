@@ -20,7 +20,7 @@ export default defineConfig({
   webServer: {
     command: `${process.env.SKIP_BUILD ? '' : 'npm run build && '}npx vite preview --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: false,
+    reuseExistingServer: !!process.env.SKIP_BUILD,
     // The build can take far longer than two minutes on a busy computer.
     timeout: Number(process.env.WEB_TIMEOUT ?? 120_000),
   },
