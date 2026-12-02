@@ -57,7 +57,7 @@ cache on the next launch. Progress, settings and recordings stay in that browser
 Every fixed line Mithu says is a pre-made clip from Sarvam's Bulbul v4 Flash voice, in English and in Hindi. The
 clips ship with the game (`public/voice/`, about 700 small MP3s listed in `manifest.json`), so they play offline and
 nothing is sent anywhere while a child plays. The device voice says only her name and any line without a clip, so
-the grown-up corner still names a missing device voice. A parent's recording of a letter plays before its clip.
+the grown-up corner still names a missing device voice. A parent's recording of a letter plays instead of its clip.
 
 Counting sentences are whole clips up to 20. Past 20 a number is joined on: "Can you find the number" and
 "forty-five" are two clips played back to back.

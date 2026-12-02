@@ -69,3 +69,30 @@ test.describe('fallbacks', () => {
     expect(await played(page)).toEqual([]);
   });
 });
+
+// Intent (review finding): every other journey fakes playback, so this one lets Chromium really fetch, decode and play
+// the clips (muted by the launch flag) and checks each one ends by itself. Speech is still stubbed.
+test.describe('real playback', () => {
+  test.use({ realMedia: true });
+  test('the greeting and a Hindi pond line play to their end in a real media element', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__ended = [];
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function wrapped(...a) {
+        this.addEventListener('ended', () => window.__ended.push({ duration: this.duration, error: !!this.error }), { once: true });
+        return play.apply(this, a);
+      };
+    });
+    await openGame(page);
+    await page.click('#scene');
+    await expect.poll(() => page.evaluate(() => window.__ended.length), { timeout: 20_000 }).toBeGreaterThan(0);
+    await page.click('#spot-pond');
+    await page.click('#act-catch');
+    await waitPrompt(page);
+    const ended = await page.evaluate(() => window.__ended);
+    expect(ended.length).toBeGreaterThan(1);
+    expect(ended.every((e) => e.duration > 0 && e.duration < 20 && !e.error)).toBe(true);
+    expect((await played(page)).some((k) => k.startsWith('hi|'))).toBe(true);
+    expect(await deviceSpeech(page)).toEqual([]);
+  });
+});
