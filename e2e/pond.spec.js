@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base.js';
 import { state, openGame, waitPrompt, answerRight, answerWrong, playOnePrompt, pickSticker, drawLetter, tapCard, openParentCorner } from './helpers.js';
 import { AKSHAR_ORDER, JOIN_WORDS } from '../src/data/akshar.js';
 import fs from 'node:fs';

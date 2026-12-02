@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base.js';
 import { state, openGame, waitPrompt, answerRight, drawLetter, openParentCorner } from './helpers.js';
 import { JOLLY_ORDER } from '../src/data/phonics.js';
 
