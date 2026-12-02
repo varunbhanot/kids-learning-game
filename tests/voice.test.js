@@ -1,0 +1,105 @@
+// Intent (approved plan, Sarvam voice part): every fixed line Mithu says plays a pre-made clip, offline; the
+// device voice says only her name and lines without a clip.
+import { describe, it, expect } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createSubject } from '../src/engine/adaptive.js';
+import { farmOrder, FARM_KINDS } from '../src/engine/numeracy.js';
+import { buildFarmPrompt } from '../src/activities/farm.js';
+import { STRINGS } from '../src/data/strings.js';
+import { EN_WORDS, HI_WORDS } from '../src/data/numbers.js';
+import { clipKey, fixedLines, resolveClips, splitAtNumber } from '../src/audio/lines.js';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const manifest = JSON.parse(readFileSync(`${root}public/voice/manifest.json`, 'utf8'));
+const has = (key) => key in manifest.clips;
+
+function lcg(seed) {
+  let s = seed;
+  return () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
+}
+
+describe('every line has a clip', () => {
+  it('each fixed line, in both languages, is a clip file that exists', () => {
+    const missing = fixedLines().filter((l) => !has(clipKey(l.lang, l.text)) || !existsSync(`${root}public/voice/${manifest.clips[clipKey(l.lang, l.text)]}`));
+    expect(missing).toEqual([]);
+  });
+
+  it('the manifest lists no clip for a line the game no longer says', () => {
+    const wanted = new Set(fixedLines().map((l) => clipKey(l.lang, l.text)));
+    expect(Object.keys(manifest.clips).filter((k) => !wanted.has(k))).toEqual([]);
+  });
+
+  // The farm builds its sentences from templates and numbers, so run the real builders at every number.
+  it.each(['en', 'hi'])('every sentence a farm prompt speaks in %s resolves to clips', (lang) => {
+    const unresolved = new Set();
+    for (const kind of FARM_KINDS) {
+      const order = farmOrder(kind, 100);
+      const sub = createSubject(order);
+      for (const id of order) { sub.introduced.includes(id) || sub.introduced.push(id); sub.items[id] ??= { step: 0, seen: 0, right: 0, missed: 0 }; }
+      const rng = lcg(5);
+      for (let i = 0; i < 150; i++) {
+        const spec = buildFarmPrompt(kind, sub, { lang, T: STRINGS[lang], cap: 100, rng, w: 1180, h: 820 });
+        const said = [...spec.parts, ...spec.script.flatMap((s) => s.say ?? [])];
+        said.forEach((p) => resolveClips(p.text, p.lang, has) || unresolved.add(p.text));
+      }
+    }
+    expect([...unresolved]).toEqual([]);
+  });
+
+  it('a line without a clip resolves to nothing, so the device voice speaks it', () => {
+    expect(resolveClips('A line nobody recorded', 'en', has)).toBeNull();
+    expect(resolveClips('Can you find the number forty-five?', 'en', () => false)).toBeNull();
+  });
+});
+
+describe('numbers past twenty are joined from two clips', () => {
+  it('"Can you find the number forty-five?" is the sentence clip then the number clip', () => {
+    expect(splitAtNumber('Can you find the number forty-five?', 'en')).toEqual(['Can you find the number', 'forty-five']);
+    expect(splitAtNumber('क्या तुम संख्या पैंतालीस ढूँढ सकते हो?', 'hi')).toEqual(['क्या तुम संख्या', 'पैंतालीस', 'ढूँढ सकते हो?']);
+  });
+  it('at every number from 21 to 100 the split keeps the number word and drops nothing else', () => {
+    for (const lang of ['en', 'hi']) {
+      const words = lang === 'en' ? EN_WORDS : HI_WORDS;
+      for (let n = 21; n <= 100; n++) {
+        const line = STRINGS[lang].farm.findNumber(words[n]);
+        const pieces = splitAtNumber(line, lang);
+        expect(pieces).toContain(words[n]);
+        expect(pieces.join(' ').replace(/[.?!।,\s]/g, '')).toBe(line.replace(/[.?!।,\s]/g, ''));
+      }
+    }
+  });
+  it('a number up to twenty is not split: the whole sentence is one clip', () => {
+    expect(splitAtNumber(STRINGS.en.farm.findNumber('twenty'), 'en')).toBeNull();
+    expect(splitAtNumber(STRINGS.hi.farm.findNumber('बीस'), 'hi')).toBeNull();
+  });
+});
+
+describe("her name is the only thing the device voice says in a greeting", () => {
+  it.each(['en', 'hi'])('the lead, her name and the tail read as the whole %s line', (lang) => {
+    const T = STRINGS[lang];
+    expect(T.hello('Anya')).toBe(`${T.helloLead} Anya! ${T.helloTail}`);
+    expect(T.sunset('Anya')).toBe(`${T.sunsetLead} Anya${lang === 'hi' ? '।' : '.'} ${T.sunsetTail}`);
+  });
+});
+
+// Source: the Hindi Wikipedia article on Hindustani numerals (hi.wikipedia.org/wiki/हिंदोस्तानी_अंक), read once.
+// Where it lists two spellings, or misspells one, both accepted spellings are given.
+describe('Hindi number words 21 to 100', () => {
+  const reference = {
+    21: 'इक्कीस', 22: 'बाईस', 23: 'तेईस', 24: 'चौबीस', 25: 'पच्चीस', 26: 'छब्बीस', 27: 'सत्ताईस', 28: 'अट्ठाईस', 29: 'उनतीस', 30: 'तीस',
+    31: 'इकतीस', 32: 'बत्तीस', 33: 'तैंतीस', 34: 'चौंतीस', 35: 'पैंतीस', 36: 'छत्तीस', 37: 'सैंतीस', 38: 'अड़तीस', 39: 'उनतालीस', 40: 'चालीस',
+    41: 'इकतालीस', 42: 'बयालीस', 43: 'तैंतालीस', 44: ['चवालीस', 'चौवालीस'], 45: 'पैंतालीस', 46: 'छियालीस', 47: 'सैंतालीस', 48: 'अड़तालीस', 49: 'उनचास', 50: 'पचास',
+    51: 'इक्यावन', 52: 'बावन', 53: 'तिरपन', 54: 'चौवन', 55: 'पचपन', 56: 'छप्पन', 57: 'सत्तावन', 58: 'अट्ठावन', 59: 'उनसठ', 60: 'साठ',
+    61: 'इकसठ', 62: 'बासठ', 63: 'तिरसठ', 64: 'चौंसठ', 65: 'पैंसठ', 66: 'छियासठ', 67: 'सड़सठ', 68: 'अड़सठ', 69: 'उनहत्तर', 70: 'सत्तर',
+    71: ['इकहत्तर', 'इकहत्तार'], 72: 'बहत्तर', 73: 'तिहत्तर', 74: 'चौहत्तर', 75: 'पचहत्तर', 76: 'छिहत्तर', 77: 'सतहत्तर', 78: 'अठहत्तर', 79: ['उनासी', 'उन्यासी'], 80: 'अस्सी',
+    81: 'इक्यासी', 82: 'बयासी', 83: 'तिरासी', 84: 'चौरासी', 85: 'पचासी', 86: 'छियासी', 87: 'सत्तासी', 88: 'अट्ठासी', 89: 'नवासी', 90: 'नब्बे',
+    91: 'इक्यानवे', 92: 'बानवे', 93: 'तिरानवे', 94: 'चौरानवे', 95: ['पचनवे', 'पचानवे'], 96: 'छियानवे', 97: 'सत्तानवे', 98: 'अट्ठानवे', 99: 'निन्यानवे', 100: 'सौ',
+  };
+  it('each word is one the reference gives', () => {
+    for (let n = 21; n <= 100; n++) expect([reference[n]].flat(), `number ${n}`).toContain(HI_WORDS[n]);
+  });
+  it('no two numbers share a word, so a clip names one number', () => {
+    expect(new Set(HI_WORDS).size).toBe(HI_WORDS.length);
+  });
+});
