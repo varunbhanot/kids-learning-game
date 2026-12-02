@@ -9,7 +9,8 @@
     "build": "NODE_ENV=production vite build",
     "preview": "vite preview --port 4173",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "voices": "node scripts/make-voices.mjs"
   },
   "dependencies": {
     "@fontsource/andika": "^5.3.0",

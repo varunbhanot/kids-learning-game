@@ -175,14 +175,15 @@ describe('every farm prompt is playable', () => {
     }
   });
 
-  it('the Hindi sentences cover every English farm sentence, and the number names cover 0 to 20', () => {
+  it('the Hindi sentences cover every English farm sentence, and the number names cover 0 to 100', () => {
     expect(Object.keys(STRINGS.hi.farm).sort()).toEqual(Object.keys(STRINGS.en.farm).sort());
     expect(Object.keys(STRINGS.hi.farm.shapeNames).sort()).toEqual([...SHAPE_KINDS].sort());
-    expect(EN_WORDS).toHaveLength(21);
-    expect(HI_WORDS).toHaveLength(21);
+    expect(EN_WORDS).toHaveLength(101);
+    expect(HI_WORDS).toHaveLength(101);
     expect(numberWord(3, 'hi')).toBe('तीन');
     expect(numberWord(3, 'en')).toBe('three');
-    expect(numberWord(35, 'en')).toBe('35');
+    expect(numberWord(35, 'en')).toBe('thirty-five');
+    expect(numberWord(101, 'en')).toBe('101');
   });
 });
 

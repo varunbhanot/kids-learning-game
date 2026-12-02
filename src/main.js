@@ -11,7 +11,7 @@ import { createRound, tap } from './engine/round.js';
 import { loadProgress, saveProgress, subjectOf, countPrompt, freshProgress, clearProgress } from './engine/progress.js';
 import { loadSettings, saveSettings } from './engine/settings.js';
 import { createWindDown, markPlaying, checkAtRoundEnd } from './engine/winddown.js';
-import { say, stopSpeaking, spoken, voiceStatus } from './audio/voice.js';
+import { say, stopSpeaking, spoken, playedClips, voiceStatus, findVoice, manifestReady } from './audio/voice.js';
 import { listClipKeys } from './audio/clips.js';
 import { mountTrace } from './activities/trace.js';
 import { FARM_MENU, buildFarmPrompt } from './activities/farm.js';
@@ -35,11 +35,18 @@ let clipKeys = new Set();
 const refreshClips = async () => { clipKeys = new Set(await listClipKeys()); };
 refreshClips();
 
-// Hindi prompts need an on-device Hindi voice; until one exists Mithu speaks English so she hears every prompt.
-// In Akshar Pond Mithu speaks Hindi whenever the device has a Hindi voice; the parent setting covers the rest.
+// Hindi needs a Hindi voice or the shipped Hindi clips; without either Mithu speaks English so she hears every prompt.
+// In Akshar Pond Mithu speaks Hindi whenever she can; the parent setting covers the rest.
 const inPond = () => screen === 'pond' || POND_KINDS.some((k) => screen === `activity:${k}`);
 const lang = () => ((settings.language === 'hi' || inPond()) && voiceStatus().hi ? 'hi' : 'en');
 const tx = () => t(lang());
+// Her name is the one thing the device voice says inside a Sarvam line; the words around it are clips.
+function named(lead, tail, whole) {
+  const L = lang();
+  return settings.name
+    ? [{ text: tx()[lead], lang: L }, { text: settings.name, lang: findVoice(L) ? L : 'en', device: true }, { text: tx()[tail], lang: L }]
+    : [{ text: tx()[whole](''), lang: L }];
+}
 const order = () => (settings.order === 'abc' ? ABC_ORDER : JOLLY_ORDER);
 const phonics = () => subjectOf(progress, 'phonics', order());
 const persist = () => saveProgress(progress);
@@ -374,7 +381,7 @@ function showSleep(speak = false) {
   $('sleep').innerHTML = '<div class="moon" role="img" aria-label="Goodnight">🌙</div><div class="moon">💤</div>';
   show('sleep');
   hide('spots', 'menu', 'home', 'back', 'say');
-  if (speak) talk([{ text: tx().sunset(settings.name), lang: lang() }]);
+  if (speak) talk(named('sunsetLead', 'sunsetTail', 'sunset'));
 }
 function wake() {
   wind.asleep = false;
@@ -391,7 +398,7 @@ let greeted = false;
 function greetOnce() {
   if (greeted) return;
   greeted = true;
-  if (screen === 'island' && !wind.asleep) talk([{ text: tx().hello(settings.name), lang: lang() }]);
+  if (screen === 'island' && !wind.asleep) talk(named('helloLead', 'helloTail', 'hello'));
 }
 $('scene').addEventListener('pointerdown', (e) => {
   greetOnce();
@@ -404,7 +411,7 @@ $('scene').addEventListener('pointerdown', (e) => {
 document.addEventListener('pointerdown', greetOnce, { once: true });
 function repeat() {
   if (current) talk(current.parts);
-  else if (screen === 'island' && !wind.asleep) talk([{ text: tx().hello(settings.name), lang: lang() }]);
+  else if (screen === 'island' && !wind.asleep) talk(named('helloLead', 'helloTail', 'hello'));
 }
 $('say').onclick = repeat;
 $('home').onclick = showIsland;
@@ -423,7 +430,7 @@ $('grownup').onclick = () => {
 
 // ---- start --------------------------------------------------------------
 progress.stickers.forEach((s, i) => world.addSticker(s, i));
-Promise.all([document.fonts.load('700 40px Andika'), document.fonts.load('700 40px "Noto Sans Devanagari"')]).finally(showIsland);
+Promise.all([document.fonts.load('700 40px Andika'), document.fonts.load('700 40px "Noto Sans Devanagari"')]).then(() => manifestReady).finally(showIsland);
 
 if (new URLSearchParams(location.search).has('hooks')) {
   // Read-only view for the browser journey; no way to answer for her.
@@ -433,6 +440,7 @@ if (new URLSearchParams(location.search).has('hooks')) {
     cardIds: () => world.cardIds(),
     cardsReady: () => (current?.round?.optionIds ?? []).every((id) => world.cardReady(id)),
     spoken: () => spoken().slice(),
+    playedClips: () => playedClips().slice(),
     stickerSprites: () => world.stickerCount,
     settings: () => ({ ...settings }),
     traceTarget: () => current?.target ?? null,

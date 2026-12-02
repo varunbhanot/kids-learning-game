@@ -1,10 +1,21 @@
 import { getClip } from './clips.js';
+import { resolveClips } from './lines.js';
 
-// Device voices only: nothing is fetched. Parts are spoken in order; a part is
-// { text, lang } or { clip: key } (a parent recording).
+// Mithu's fixed lines are Sarvam clips shipped with the game (public/voice, listed in manifest.json);
+// a line without one, and her name, go to the device voice. Parts are spoken in order; a part is
+// { text, lang }, { text, lang, device: true } (never a clip: a name) or { clip: key } (a parent recording).
 const synth = globalThis.speechSynthesis;
 let voices = [];
 const spokenLog = [];
+const playedLog = [];
+let manifest = { clips: {} };
+
+const hasLine = (key) => key in manifest.clips;
+const hasClipsFor = (lang) => Object.keys(manifest.clips).some((k) => k.startsWith(`${lang}|`));
+export function setManifest(m) { manifest = m?.clips ? m : { clips: {} }; }
+// The manifest ships in the build, so a missing or broken one only means no clips: the device voice speaks.
+export const manifestReady = (typeof document === 'undefined' ? Promise.resolve() : fetch(new URL('voice/manifest.json', document.baseURI))
+  .then((r) => (r.ok ? r.json() : null)).then(setManifest).catch(() => {}));
 
 function refresh() {
   voices = synth?.getVoices?.() ?? [];
@@ -21,7 +32,9 @@ export function findVoice(lang) {
 
 export function voiceStatus() {
   refresh();
-  return { available: !!synth, en: findVoice('en'), hi: findVoice('hi') };
+  // A shipped clip voice counts as a voice for its language, so Hindi needs no Hindi voice on the device.
+  const clipVoice = (lang) => (hasClipsFor(lang) ? { clips: true, lang: lang === 'hi' ? 'hi-IN' : 'en-IN', name: 'Mithu clips' } : null);
+  return { available: !!synth, en: findVoice('en') ?? clipVoice('en'), hi: findVoice('hi') ?? clipVoice('hi') };
 }
 
 let current = { cancel: null };
@@ -48,17 +61,28 @@ function speakText(text, lang) {
   });
 }
 
-function playBlob(blob) {
+const clipUrl = (file) => new URL(`voice/${file}`, document.baseURI);
+async function fetchClip(key) {
+  try {
+    const r = await fetch(clipUrl(manifest.clips[key]));
+    return r.ok ? await r.blob() : null;
+  } catch {
+    return null;
+  }
+}
+
+function playBlob(blob, key = null) {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(blob);
     const a = new Audio(url);
-    // Recordings are at most 3 seconds; do not wait forever if the browser never reports the end.
-    const guard = setTimeout(() => done(true), 4500);
+    // Parent recordings are at most 3 seconds, a shipped clip under 20; do not wait forever if the browser never reports the end.
+    const guard = setTimeout(() => done(true), key ? 20000 : 4500);
     const done = (ok = true) => { clearTimeout(guard); URL.revokeObjectURL(url); resolve(ok); };
     a.onended = () => done(true);
     a.onerror = () => done(false);
     current.cancel = () => { a.pause(); done(true); };
-    spokenLog.push(`[clip:${blob.size}]`);
+    if (key) playedLog.push(key);
+    else spokenLog.push(`[clip:${blob.size}]`);
     // Safari can refuse to play without a tap; then the spoken sound takes over.
     a.play().catch(() => done(false));
   });
@@ -82,7 +106,18 @@ export async function say(parts, hooks = {}) {
       const played = blob ? await playBlob(blob) : false;
       if (!played && mine === token) await speakText(part.fallback ?? part.clip, part.fallbackLang ?? 'en');
     } else {
-      await speakText(part.text, part.lang);
+      const keys = part.device ? null : resolveClips(part.text, part.lang, hasLine);
+      let played = false;
+      if (keys) {
+        played = true;
+        for (const key of keys) {
+          if (mine !== token) return false;
+          const blob = await fetchClip(key);
+          if (!blob || !(await playBlob(blob, key))) { played = false; break; }
+        }
+      }
+      if (played) spokenLog.push(part.text);
+      else if (mine === token) await speakText(part.text, part.lang);
     }
   }
   if (mine === token) hooks.onEnd?.();
@@ -90,3 +125,4 @@ export async function say(parts, hooks = {}) {
 }
 
 export const spoken = () => spokenLog;
+export const playedClips = () => playedLog;
