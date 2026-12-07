@@ -101,4 +101,18 @@ test.describe('real playback', () => {
     expect((await played(page)).some((k) => k.startsWith('hi|'))).toBe(true);
     expect(await deviceSpeech(page)).toEqual([]);
   });
+
+  // Adverse case: a clip that is not valid audio fails to decode in a real media element (no audio clock needed), and the
+  // line falls to the device voice, the path a browser refusing a clip takes.
+  test.describe('a clip that is not audio', () => {
+    test.use({ serviceWorkers: 'block' });
+    test('falls back to the device voice for the whole line', async ({ page }) => {
+      await englishVoice(page);
+      await page.route('**/voice/en/*.mp3', (r) => r.fulfill({ status: 200, contentType: 'audio/mpeg', body: 'this is not audio' }));
+      await openGame(page);
+      await page.click('#scene', { position: { x: 4, y: 4 } });
+      await expect.poll(async () => (await deviceSpeech(page)).length).toBe(1);
+      expect(await deviceSpeech(page)).toEqual(['Hello! I am Mithu. Where shall we play?']);
+    });
+  });
 });

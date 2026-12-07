@@ -2,15 +2,9 @@ import { test, expect } from './base.js';
 import fs from 'node:fs';
 import { state, openGame, waitPrompt, answerRight, answerWrong, tapCard, enterActivity, playOnePrompt, pickSticker, openParentCorner } from './helpers.js';
 
-// base.js ends speech after 250 ms, but a farm card takes about 1.2 s to grow in and a tap on a
-// half-grown card is lost. Speech that never ends leaves voice.js's guard (1.5 s plus 120 ms a
-// character) in charge, which outlasts the growth. waitPrompt's cardsReady check covers numeral,
-// compare, add, take and pattern rounds, but feed and shape prompts have no round to check, so
-// the override stays for them. An instance stub wins over base.js's prototype stand-in and is silent too.
-// Clips end after base.js's 250 ms stand-in, so feed and shape rounds wait for the cards they tap (waitCards).
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => { speechSynthesis.speak = () => {}; });
-});
+// base.js ends speech and clips after 250 ms, but a farm card takes about 1.2 s to grow in and a tap on a
+// half-grown card is lost. waitPrompt's cardsReady check covers numeral, compare, add, take and pattern
+// rounds; feed and shape rounds have no round to check, so solve waits for the cards it taps (waitCards).
 
 const shot = async (page, name) => {
   // cards grow in over about a second; wait so the picture shows them whole
@@ -88,6 +82,7 @@ test('Counting Farm journey: all seven activities, misses stay gentle, progress 
     if (kind === 'feed') {
       // one banana more than asked is always a miss, whatever number the first prompt draws
       const s = await state(page);
+      await waitCards(page, [...Array(s.farm.need + 1).keys()].map((i) => `b${i}`).concat('bunny'));
       for (let i = 0; i <= s.farm.need; i++) await tapCard(page, `b${i}`);
       await tapCard(page, 'bunny');
       await expect.poll(async () => (await state(page)).farm.misses).toBe(1);
@@ -172,7 +167,7 @@ test('with Hindi picked, Mithu counts bananas in Hindi and uses the singular for
   await enterFarm(page);
   await page.click('#farm-feed');
   await waitPrompt(page);
-  await page.waitForTimeout(1200); // fast stub speech ends before the bananas finish growing in
+  await waitCards(page, ['b0', 'b1', 'bunny']); // fast stub speech ends before the bananas finish growing in
   await tapCard(page, 'b0');
   await tapCard(page, 'b1');
   await tapCard(page, 'bunny');
@@ -248,10 +243,10 @@ test('leaving and re-entering Birds fly while birds are leaving keeps all three 
   await enterFarm(page);
   await page.click('#farm-take');
   await page.waitForFunction(() => window.__mithu.spoken().some((x) => x.includes('flies away'))); // the last bird is on its way
-  // Let the 20 ms stand-in line end so the first flight really starts before Back is tapped.
+  // Let the 20 ms stand-in line and the 250 ms clip stand-in end so the first flight really starts before Back is tapped.
   await page.waitForTimeout(300);
-  // Speech now lasts 60 s, but voice.js ends a line at its guard (1.5 s plus 120 ms a character), so the new
-  // prompt's own bird starts flying about 9 s after re-entry; the check at 6 s falls before that flight.
+  // Speech and clips now last 60 s, but voice.js stops waiting for a clip after 20 s, so the new prompt's own bird
+  // starts flying about 20 s after re-entry; the check at 6 s falls before that flight.
   await page.evaluate(() => { window.__speechMs = 60_000; });
   await page.click('#back');
   await page.click('#farm-take');
