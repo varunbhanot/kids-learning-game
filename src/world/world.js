@@ -333,7 +333,10 @@ export function createWorld(canvas) {
   let night = 0;
   let nightTarget = 0;
   function setNight(on) { nightTarget = on ? 1 : 0; }
+  let cheerUntil = 0;
   function setTalking(on) { talking = on; }
+  // Mithu shows her happy closed eyes and open mouth for a few seconds after a right answer.
+  function cheer(seconds = 2.5) { cheerUntil = clock.t + seconds; }
 
   // Taps
   const ray = new THREE.Raycaster();
@@ -371,6 +374,7 @@ export function createWorld(canvas) {
       if (k >= 1) { tweens.splice(i, 1); tw.done?.(); }
     }
     mithu.userData.wings.forEach((w, i) => { w.rotation.x = Math.sin(t * (talking ? 9 : 2.5) + i) * 0.25; });
+    mithu.userData.update(t, clock.t < cheerUntil ? 'cheer' : talking ? 'talk' : 'idle');
     mithu.userData.head.rotation.z = talking ? Math.sin(t * 8) * 0.12 : Math.sin(t) * 0.04;
     stickerGroup.children.forEach((s) => { s.position.y = 0.9 + Math.sin(t + s.userData.bob) * 0.12; });
     sparkles.material.opacity = 0.5 + Math.sin(t * 2) * 0.3;
@@ -415,7 +419,7 @@ export function createWorld(canvas) {
 
   return {
     flyTo, showCards, addCards, moveCard, flyAway,
-    clearStage, wiggle, bloom, glow, addSticker, clearStickers, setNight, setTalking, pick,
+    clearStage, wiggle, bloom, glow, addSticker, clearStickers, setNight, setTalking, cheer, pick,
     cardScreen, cardIds, cardReady, get stickerCount() { return stickerGroup.children.length; },
   };
 }

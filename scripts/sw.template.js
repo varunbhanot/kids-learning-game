@@ -18,9 +18,14 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  // Cache first: once installed the game never waits on the network. Page loads with any query (?hooks=1) get index.html.
-  // ignoreVary: module scripts ask in CORS mode, and a Vary header on the stored copy would otherwise make them miss offline.
-  event.respondWith(
-    caches.match(req, { ignoreSearch: true, ignoreVary: true }).then((hit) => hit || fetch(req)),
-  );
+  // Page loads go to the network first so a new publish shows on the first open; only offline do they fall back to
+  // the saved copy. Hashed assets stay cache first: a new publish names new files, so a saved one is never stale.
+  // Any query (?hooks=1) gets index.html. ignoreVary: module scripts ask in CORS mode, and a Vary header on the
+  // stored copy would otherwise make them miss offline.
+  const saved = () => caches.match(req, { ignoreSearch: true, ignoreVary: true });
+  if (req.mode === 'navigate') {
+    event.respondWith(fetch(req).catch(() => saved().then((hit) => hit || Response.error())));
+    return;
+  }
+  event.respondWith(saved().then((hit) => hit || fetch(req)));
 });
