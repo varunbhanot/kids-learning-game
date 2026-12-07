@@ -4,7 +4,7 @@ import { MAX_CLIP_SECONDS } from '../src/audio/lines.js';
 export const MODEL = 'bulbul:v4-flash';
 export const LANGUAGE_CODE = { en: 'en-IN', hi: 'hi-IN' };
 // Chosen from the audition; null until the grown-up has picked one.
-export const SPEAKERS = null;
+export const SPEAKERS = { hi: 'roopa_hi_companion', en: 'roopa_en_conversational' };
 
 // One persona per candidate: its Hindi and English speaker ids (the page lists a style per voice).
 export const AUDITION = {
