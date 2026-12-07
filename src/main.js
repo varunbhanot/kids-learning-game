@@ -441,6 +441,7 @@ if (new URLSearchParams(location.search).has('hooks')) {
     state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, kind: current?.kind ?? null, word: current?.wordBar ?? null, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [], aksharIntroduced: progress.subjects.akshar?.introduced ?? [], farm: current?.view?.() ?? null }),
     card: (cardId) => world.cardScreen(cardId),
     cardIds: () => world.cardIds(),
+    cardReady: (id) => world.cardReady(id),
     cardsReady: () => (current?.round?.optionIds ?? []).every((id) => world.cardReady(id)),
     spoken: () => spoken().slice(),
     playedClips: () => playedClips().slice(),

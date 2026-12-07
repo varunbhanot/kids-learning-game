@@ -7,6 +7,7 @@ import { state, openGame, waitPrompt, answerRight, answerWrong, tapCard, enterAc
 // character) in charge, which outlasts the growth. waitPrompt's cardsReady check covers numeral,
 // compare, add, take and pattern rounds, but feed and shape prompts have no round to check, so
 // the override stays for them. An instance stub wins over base.js's prototype stand-in and is silent too.
+// Clips end after base.js's 250 ms stand-in, so feed and shape rounds wait for the cards they tap (waitCards).
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { speechSynthesis.speak = () => {}; });
 });
@@ -19,12 +20,16 @@ const shot = async (page, name) => {
 const farmKinds = ['feed', 'numeral', 'compare', 'add', 'take', 'pattern', 'shape'];
 
 // Gives the bunny the asked number of bananas, or finds every target shape, or taps the right card.
+const waitCards = (page, ids) => page.waitForFunction((list) => list.every((id) => window.__mithu.cardReady(id)), ids, { timeout: 30_000 });
+
 async function solve(page, kind) {
   const s = await state(page);
   if (kind === 'feed') {
+    await waitCards(page, [...Array(s.farm.need).keys()].map((i) => `b${i}`).concat('bunny'));
     for (let i = 0; i < s.farm.need; i++) await tapCard(page, `b${i}`);
     await tapCard(page, 'bunny');
   } else if (kind === 'shape') {
+    await waitCards(page, s.farm.targets);
     for (const id of s.farm.targets) await tapCard(page, id);
   } else {
     await tapCard(page, s.target);
@@ -117,7 +122,7 @@ test('Counting Farm journey: all seven activities, misses stay gentle, progress 
   expect(reread.sinceSticker).toBe(3);
 
   const origin = new URL(page.url()).origin;
-  expect(requests.slice(afterLoad).filter((u) => !u.startsWith(origin))).toEqual([]);
+  expect(requests.slice(afterLoad).filter((u) => !u.startsWith(origin) && !u.startsWith('data:') && !u.startsWith('blob:'))).toEqual([]);
   expect(requests.filter((u) => !u.startsWith(origin) && !u.startsWith('data:') && !u.startsWith('blob:'))).toEqual([]);
   fs.writeFileSync(`${process.env.EVIDENCE ?? '/tmp'}/farm-requests.log`, requests.join('\n'));
 });

@@ -22,7 +22,8 @@ function silence({ realMedia }) {
   HTMLMediaElement.prototype.play = function mutedPlay() {
     this.muted = true;
     this.volume = 0;
-    setTimeout(() => { this.dispatchEvent(new Event('ended')); }, 250);
+    // A spec that sets window.__speechMs to hold speech open holds clips open for as long.
+    setTimeout(() => { this.dispatchEvent(new Event('ended')); }, window.__speechMs ?? 250);
     return Promise.resolve();
   };
 }

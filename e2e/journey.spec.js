@@ -78,7 +78,7 @@ test('Sound Garden journey: play, sticker, gate, wind-down, offline after load',
 
   // nothing left the device after the first load
   const origin = new URL(page.url()).origin;
-  expect(requests.slice(afterLoad).filter((u) => !u.startsWith(origin))).toEqual([]);
+  expect(requests.slice(afterLoad).filter((u) => !u.startsWith(origin) && !u.startsWith('data:') && !u.startsWith('blob:'))).toEqual([]);
   expect(requests.filter((u) => !u.startsWith(origin) && !u.startsWith('data:') && !u.startsWith('blob:'))).toEqual([]);
   fs.writeFileSync(`${process.env.EVIDENCE ?? '/tmp'}/requests.log`, requests.join('\n'));
 });
