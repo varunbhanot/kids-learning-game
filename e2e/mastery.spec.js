@@ -67,7 +67,7 @@ test('an item is known only after right answers on days 0, 1, 4 and 11', async (
 });
 
 test('a version 1 save is moved over with her stickers, and only a grown-up sees what she knows', async ({ page }) => {
-  const v1 = JSON.parse(fs.readFileSync(new URL('../tests/fixtures/progress-v1.json', import.meta.url), 'utf8'));
+  const v1 = JSON.parse(fs.readFileSync(new URL('../tests/fixtures/simulated-v1-save.json', import.meta.url), 'utf8'));
   await page.addInitScript((p) => { if (!localStorage.getItem('mithu.progress.v2') && !localStorage.getItem('mithu.seeded')) { localStorage.setItem('mithu.progress.v1', JSON.stringify(p)); localStorage.setItem('mithu.seeded', '1'); } }, v1);
   await page.clock.setFixedTime(day(0));
   await openGame(page);

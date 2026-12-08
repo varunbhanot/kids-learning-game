@@ -66,7 +66,7 @@ describe('wind-down (approved plan: default 15 minutes, off setting, after the r
 // Source: KILG-40 Part 1: saved progress moves from version 1 to 2 on first load without loss.
 // The fixture is a real save: today's version 1 engine played 140 sound, 70 akshar and farm prompts.
 describe('moving a version 1 save to version 2', () => {
-  const v1 = JSON.parse(readFileSync(new URL('./fixtures/progress-v1.json', import.meta.url), 'utf8'));
+  const v1 = JSON.parse(readFileSync(new URL('./fixtures/simulated-v1-save.json', import.meta.url), 'utf8'));
   const day = 20_000;
 
   it('keeps stickers, the sticker count, every introduced list and every counter', () => {
