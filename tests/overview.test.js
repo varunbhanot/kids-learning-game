@@ -24,8 +24,8 @@ describe('grown-up view of a subject', () => {
     expect(subjectView(s, JOLLY_ORDER).mixed).toEqual(['a and t']);
   });
 
-  it('a subject nobody played yet is not played and shows what will come first', () => {
-    expect(subjectView(undefined, JOLLY_ORDER)).toMatchObject({ played: false, known: [], learning: [], next: ['i', 'p', 'n', 'c'] });
+  it('a subject nobody played yet is not played and lists the items she will start with', () => {
+    expect(subjectView(undefined, JOLLY_ORDER)).toMatchObject({ played: false, known: [], learning: [], next: ['s', 'a', 't', 'i'] });
   });
 
   it('a play spot with two subjects names which line belongs to which', () => {

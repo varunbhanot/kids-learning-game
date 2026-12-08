@@ -400,6 +400,7 @@ function showSleep(speak = false) {
   if (speak) talk(named('sunsetLead', 'sunsetTail', 'sunset'));
 }
 function wake() {
+  beginSession();
   wind.asleep = false;
   wind.startedAt = null;
   world.setNight(false);

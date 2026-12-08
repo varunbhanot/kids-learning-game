@@ -2,7 +2,7 @@
 // the first time it is steady it is "got it today" and enters the spaced boxes:
 //   box 1 got it today, asked next day; box 2 asked in 3 days; box 3 asked in a week; box 4 known.
 // A first-try right answer on or after the day it is due moves it up one box; a miss moves it down one,
-// never below box 1. Known therefore means right answers on 4 different days at least 11 days apart
+// never below box 1. Known therefore means right answers on 4 different days spanning at least 11 days
 // (0, 1, 4, 11). Days are whole local days (dayNumber) from the tablet's own clock.
 // Nothing here is ever shown to the child.
 export const MEETING = 0;
@@ -27,14 +27,15 @@ export function dayNumber(date = new Date()) {
 
 export const newItem = () => ({ step: MEETING, seen: 0, right: 0, missed: 0, box: 0, due: 0, daysRight: 0, lastRightDay: null, confused: {} });
 
-// One play session = one page load (or a wake-up); due-item caps are per session and never saved.
+// One play session = one page load or one wake-up, and never spans two days (a tablet left open overnight
+// starts a new one); the due-item caps are per session and never saved.
 let sessionEpoch = 0;
 export const beginSession = () => { sessionEpoch += 1; };
 const sessions = new WeakMap();
-function sessionOf(subject) {
+function sessionOf(subject, day) {
   let s = sessions.get(subject);
-  if (!s || s.epoch !== sessionEpoch) {
-    s = { epoch: sessionEpoch, dueAsked: new Set(), knownAsked: new Set() };
+  if (!s || s.epoch !== sessionEpoch || s.day !== day) {
+    s = { epoch: sessionEpoch, day, dueAsked: new Set(), knownAsked: new Set() };
     sessions.set(subject, s);
   }
   return s;
@@ -92,7 +93,7 @@ function pickFrom(ids, subject, rng) {
 // Familiar items in the order they are worth asking: due today (at most 20 distinct a session, the rest
 // wait a day), then items still being learned, then known items that are not due, each at most once a session.
 function familiarPool(subject, day) {
-  const ses = sessionOf(subject);
+  const ses = sessionOf(subject, day);
   const familiar = subject.introduced.filter((id) => isFamiliar(subject, id));
   const due = familiar.filter((id) => isDue(subject.items[id], day) && (ses.dueAsked.has(id) || ses.dueAsked.size < MAX_DUE_PER_SESSION));
   if (due.length) return due;
@@ -103,20 +104,21 @@ function familiarPool(subject, day) {
 
 function remember(subject, id, day) {
   const item = subject.items[id];
-  const ses = sessionOf(subject);
+  const ses = sessionOf(subject, day);
   if (isDue(item, day)) ses.dueAsked.add(id);
   else if (boxOf(item) >= BOX_KNOWN) ses.knownAsked.add(id);
 }
 
 // Returns { id, easy }. After two misses in a row the next prompt is an easy one:
-// the steadiest item she knows.
+// one of her steadiest items, leaving out known items already asked this session while others remain.
 export function pickNext(subject, rng = Math.random, day = dayNumber()) {
   const ids = subject.introduced;
   if (subject.missStreak >= 2) {
-    const rank = (id) => boxOf(subject.items[id]) * 3 + subject.items[id].step;
-    const best = Math.max(...ids.map(rank));
-    const easiest = ids.filter((id) => rank(id) === best);
-    const id = pickFrom(easiest, subject, rng);
+    const best = Math.max(...ids.map((id) => stepOf(subject, id)));
+    const steadiest = ids.filter((id) => stepOf(subject, id) === best);
+    const ses = sessionOf(subject, day);
+    const fresh = steadiest.filter((id) => !(isKnown(subject, id) && !isDue(subject.items[id], day) && ses.knownAsked.has(id)));
+    const id = pickFrom(fresh.length ? fresh : steadiest, subject, rng);
     remember(subject, id, day);
     return { id, easy: true };
   }
@@ -154,7 +156,8 @@ export function recordPrompt(subject, id, misses, order, { day = dayNumber(), wr
     }
   } else {
     item.missed += 1;
-    for (const other of wrong) if (other !== id) item.confused[other] = (item.confused[other] ?? 0) + 1;
+    // only items of this subject can be mixed up with it (farm cards also include sides and colours)
+    for (const other of wrong) if (other !== id && subject.items[other]) item.confused[other] = (item.confused[other] ?? 0) + 1;
     if (item.box === 0) {
       item.step = Math.max(MEETING, item.step - 1);
     } else {

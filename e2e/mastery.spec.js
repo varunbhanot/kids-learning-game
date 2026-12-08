@@ -85,5 +85,6 @@ test('a version 1 save is moved over with her stickers, and only a grown-up sees
     const box = page.locator(`[data-testid="know-${spot}"]`);
     for (const label of ['Known:', 'Learning:', 'Next up:', 'Often mixed up:']) await expect(box).toContainText(label);
   }
-  await expect(page.locator('[data-testid="know-Sound Garden"]')).toContainText(`Learning: ${v1.subjects.phonics.introduced[0]}`);
+  const learning = (await page.locator('[data-testid="know-Sound Garden"]').innerText()).replace(/\s+/g, ' ').match(/Learning: (.*?) Next up:/)[1];
+  expect(learning.replace('sounds: ', '').split(' ')).toContain(v1.subjects.phonics.introduced[0]);
 });

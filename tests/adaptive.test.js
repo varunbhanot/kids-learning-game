@@ -178,7 +178,8 @@ describe('what gets asked (approved plan: due first, capped, known only when not
     for (const id of s.introduced) Object.assign(s.items[id], { step: STEADY, box: BOX_KNOWN, due: 600 });
     const picks = asked(s, 3, 500, lcg(5));
     expect(new Set(picks).size).toBe(3);
-    expect(asked(s, 20, 500, lcg(6))).toHaveLength(20);
+    const more = asked(s, 20, 500, lcg(6));
+    expect(more.every((id) => s.introduced.includes(id))).toBe(true);
   });
 
   it('asks items due today before items that are not due', () => {
@@ -200,5 +201,51 @@ describe('what gets asked (approved plan: due first, capped, known only when not
     for (let i = 0; i < 30; i++) expect(choicesFor(s, 't', 3, lcg(i + 1))).toContain('p');
     s.items.t.box = 2;
     expect(Array.from({ length: 30 }, (_, i) => choicesFor(s, 't', 3, lcg(i + 1))).some((c) => !c.includes('p'))).toBe(true);
+  });
+
+  // Source: review of KILG-41, settled by the plan's "the rest wait a day": a tablet left open across days or woken keeps no old caps.
+  it('starts a new session on a new day, so items beyond the first 20 due are asked then', () => {
+    beginSession();
+    const s = manyDue(25, 500);
+    const day1 = new Set(asked(s, 300, 500, lcg(3)));
+    s.items = Object.fromEntries(Object.entries(s.items).map(([k, v]) => [k, { ...v, due: 501 }]));
+    const day2 = new Set(asked(s, 300, 501, lcg(4)));
+    expect(day2.size).toBe(MAX_DUE_PER_SESSION);
+    expect(new Set([...day1, ...day2]).size).toBeGreaterThan(MAX_DUE_PER_SESSION);
+  });
+
+  it('a wake-up starts a new session', () => {
+    beginSession();
+    const s = manyDue(25, 500);
+    const first = new Set(asked(s, 300, 500, lcg(3)));
+    beginSession();
+    const second = new Set(asked(s, 300, 500, lcg(8)));
+    expect(first.size + second.size).toBeGreaterThan(MAX_DUE_PER_SESSION);
+    expect(new Set([...first, ...second]).size).toBeGreaterThan(MAX_DUE_PER_SESSION);
+  });
+
+  // Source: review of KILG-41: after two misses the easy prompt draws from every steady item, as before, not only the highest box.
+  it('after two misses the easy prompt draws from all steady items, and a known item already asked this session is left out', () => {
+    beginSession();
+    const s = make();
+    Object.assign(s.items.s, { step: STEADY, box: BOX_KNOWN, due: 900 });
+    Object.assign(s.items.a, { step: STEADY, box: 1, due: 900 });
+    Object.assign(s.items.t, { step: STEADY, box: 2, due: 900 });
+    s.missStreak = 2;
+    const fromFreshSession = Array.from({ length: 60 }, (_, i) => { beginSession(); s.lastId = null; return pickNext(s, lcg(1_000_003 * (i + 1)), 500).id; });
+    expect(new Set(fromFreshSession)).toEqual(new Set(['s', 'a', 't']));
+    // once s (known, not due) has been asked in this session it waits while a and t are available
+    beginSession();
+    for (let i = 0; i < 200 && s.lastId !== 's'; i++) { s.lastId = null; s.lastId = pickNext(s, lcg(1_000_003 * (i + 7)), 500).id; }
+    expect(s.lastId).toBe('s');
+    const later = Array.from({ length: 60 }, (_, i) => { s.lastId = null; return pickNext(s, lcg(1_000_003 * (i + 100)), 500).id; });
+    expect(new Set(later)).toEqual(new Set(['a', 't']));
+  });
+
+  // Source: review of KILG-41: only cards that are items of the subject count as mix-ups.
+  it('records a wrong tap as a mix-up only when it is an item of the same subject', () => {
+    const s = make();
+    recordPrompt(s, 's', 2, JOLLY_ORDER, { day: 3, wrong: ['a', 'left', '🔵'] });
+    expect(s.items.s.confused).toEqual({ a: 1 });
   });
 });

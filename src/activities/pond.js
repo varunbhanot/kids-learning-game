@@ -4,8 +4,8 @@ import { pickNext, choicesFor, daysRightCount, stepOf, STEADY } from '../engine/
 import { DEVANAGARI } from '../world/textures.js';
 
 export const POND_KINDS = ['catch', 'first', 'join', 'matra', 'htrace'];
-export const JOIN_UNLOCK_STEADY = 12; // steady aksharas before words, as the blend train waits for 12 sounds
-export const MATRA_UNLOCK_STEADY = 4; // steady two-letter words before the आ words
+export const JOIN_UNLOCK_STEADY = 12; // aksharas right on two days before words, as the blend train waits for 12 sounds
+export const MATRA_UNLOCK_STEADY = 4; // two-letter words right on two days before the आ words
 const PETALS = ['#ffb3d9', '#c9b3ff', '#b3e6ff', '#ffe0a8', '#b9f0b0'];
 const MIN_WORDS = 3;
 

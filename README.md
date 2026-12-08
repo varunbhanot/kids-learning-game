@@ -13,8 +13,8 @@ only after the earlier ones are steady, so numbers past 20 come late.
 
 Akshar Pond teaches the 13 स्वर, then the 33 व्यंजन and क्ष त्र ज्ञ श्र. She can catch a letter, find the
 picture that starts with a letter (कमल for क), trace it (top line last), join letters into two-letter words
-(जल, घर, नल, फल, कप, बस; they wake after 12 steady aksharas) and read आ matra words (राजा, गाना, पापा; they wake
-after 4 steady two-letter words). Mithu speaks Hindi on every device, from her own clips.
+(जल, घर, नल, फल, कप, बस; they wake after 12 aksharas are right on two different days) and read आ matra words (राजा, गाना, पापा; they wake
+after 4 two-letter words are right on two different days). Mithu speaks Hindi on every device, from her own clips.
 
 ```
 npm install
@@ -32,7 +32,7 @@ answered. She chooses where to play. Play winds down gently at the length a pare
 or off). Practice adapts out of sight: 7 of 10 prompts are things she knows, and a new letter joins when 4 of
 5 current ones are steady. Nothing leaves the device.
 
-An item counts as **known** only after first-try right answers on 4 different days, at least 11 days apart: the day
+An item counts as **known** only after first-try right answers on 4 different days spanning at least 11 days: the day
 she gets it (two in a row), the next day, 3 days later, a week later. Each right answer on or after the day an item
 is due moves it up one box; a miss moves it down one, never below "got it today". Known items return every 3 to 4
 weeks. Practice asks what is due today first (at most 20 different items a session), then what she is still

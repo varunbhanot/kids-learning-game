@@ -1,4 +1,4 @@
-import { BOX_KNOWN, START_COUNT } from './adaptive.js';
+import { BOX_KNOWN } from './adaptive.js';
 
 const NEXT_UP = 4;
 const MIXED_MIN = 2; // one slip is not a pattern
@@ -12,8 +12,7 @@ export function subjectView(sub, order, show = String) {
   const known = introduced.filter((id) => (items[id].box ?? 0) >= BOX_KNOWN);
   const learning = introduced.filter((id) => (items[id].box ?? 0) < BOX_KNOWN);
   const met = new Set(introduced);
-  // A subject nobody has played yet starts with its first items, as createSubject will introduce them.
-  const next = introduced.length ? order.filter((id) => !met.has(id)) : order.slice(START_COUNT);
+  const next = order.filter((id) => !met.has(id));
   const pairs = new Map();
   for (const id of introduced) {
     for (const [other, n] of Object.entries(items[id].confused ?? {})) {
