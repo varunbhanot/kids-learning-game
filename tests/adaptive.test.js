@@ -249,4 +249,29 @@ describe('what gets asked (approved plan: due first, capped, known only when not
     recordPrompt(s, 's', 2, JOLLY_ORDER, { day: 3, wrong: ['a', 'left', '🔵'] });
     expect(s.items.s.confused).toEqual({ a: 1 });
   });
+
+  // Source: the captain's choice on the review of KILG-41 (card-f9e24ae8): items in the 3-day and week boxes wait for their day.
+  it('keeps asking a got-it-today item while 3-day and week items wait for their day', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      beginSession();
+      const s = make();
+      Object.assign(s.items.s, { step: STEADY, box: 1, due: 600 });
+      Object.assign(s.items.a, { step: STEADY, box: 2, due: 600 });
+      Object.assign(s.items.t, { step: STEADY, box: 3, due: 600 });
+      s.cycle = Array(7).fill('familiar');
+      expect(asked(s, 7, 500, lcg(1_000_003 * seed))).toEqual(Array(7).fill('s'));
+    }
+  });
+
+  it('asks 3-day and week items that are not due at most once a session, when nothing else is left', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      beginSession();
+      const s = make();
+      Object.assign(s.items.s, { step: STEADY, box: 2, due: 600 });
+      Object.assign(s.items.a, { step: STEADY, box: 3, due: 600 });
+      Object.assign(s.items.t, { step: STEADY, box: BOX_KNOWN, due: 600 });
+      s.cycle = Array(3).fill('familiar');
+      expect(new Set(asked(s, 3, 500, lcg(1_000_003 * seed))).size).toBe(3);
+    }
+  });
 });

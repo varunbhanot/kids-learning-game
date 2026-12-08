@@ -91,34 +91,38 @@ function pickFrom(ids, subject, rng) {
   return pool[Math.floor(rng() * pool.length)];
 }
 
+// Items in box 2 and later (asked in 3 days, in a week, known) wait for their day: when not due they come at
+// most once a session and only when nothing else is left (captain's choice on the review of this change).
+const waitsForDay = (item) => boxOf(item) >= 2;
+
 // Familiar items in the order they are worth asking: due today (at most 20 distinct a session, the rest
-// wait a day), then items still being learned, then known items that are not due, each at most once a session.
+// wait a day), then items still being learned (not yet got it today, or got it today), then the rest that are not due, each at most once a session.
 function familiarPool(subject, day) {
   const ses = sessionOf(subject, day);
   const familiar = subject.introduced.filter((id) => isFamiliar(subject, id));
   const due = familiar.filter((id) => isDue(subject.items[id], day) && (ses.dueAsked.has(id) || ses.dueAsked.size < MAX_DUE_PER_SESSION));
   if (due.length) return due;
-  const learning = familiar.filter((id) => boxOf(subject.items[id]) < BOX_KNOWN && !isDue(subject.items[id], day));
+  const learning = familiar.filter((id) => !waitsForDay(subject.items[id]) && !isDue(subject.items[id], day));
   if (learning.length) return learning;
-  return familiar.filter((id) => isKnown(subject, id) && !isDue(subject.items[id], day) && !ses.knownAsked.has(id));
+  return familiar.filter((id) => waitsForDay(subject.items[id]) && !isDue(subject.items[id], day) && !ses.knownAsked.has(id));
 }
 
 function remember(subject, id, day) {
   const item = subject.items[id];
   const ses = sessionOf(subject, day);
   if (isDue(item, day)) ses.dueAsked.add(id);
-  else if (boxOf(item) >= BOX_KNOWN) ses.knownAsked.add(id);
+  else if (waitsForDay(item)) ses.knownAsked.add(id);
 }
 
 // Returns { id, easy }. After two misses in a row the next prompt is an easy one:
-// one of her steadiest items, leaving out known items already asked this session while others remain.
+// one of her steadiest items, leaving out waiting items (box 2 on) already asked this session while others remain.
 export function pickNext(subject, rng = Math.random, day = dayNumber()) {
   const ids = subject.introduced;
   if (subject.missStreak >= 2) {
     const best = Math.max(...ids.map((id) => stepOf(subject, id)));
     const steadiest = ids.filter((id) => stepOf(subject, id) === best);
     const ses = sessionOf(subject, day);
-    const fresh = steadiest.filter((id) => !(isKnown(subject, id) && !isDue(subject.items[id], day) && ses.knownAsked.has(id)));
+    const fresh = steadiest.filter((id) => !(waitsForDay(subject.items[id]) && !isDue(subject.items[id], day) && ses.knownAsked.has(id)));
     const id = pickFrom(fresh.length ? fresh : steadiest, subject, rng);
     remember(subject, id, day);
     return { id, easy: true };
