@@ -6,7 +6,8 @@ import './style.css';
 import { createWorld } from './world/world.js';
 import { JOLLY_ORDER, ABC_ORDER, FIRST_SOUND_WORDS, BLEND_WORDS } from './data/phonics.js';
 import { t, STICKERS } from './data/strings.js';
-import { pickNext, recordPrompt, choicesFor, steadyCount } from './engine/adaptive.js';
+import { pickNext, recordPrompt, choicesFor, daysRightCount, beginSession } from './engine/adaptive.js';
+import { spotView } from './engine/overview.js';
 import { createRound, tap } from './engine/round.js';
 import { loadProgress, saveProgress, subjectOf, countPrompt, freshProgress, clearProgress } from './engine/progress.js';
 import { loadSettings, saveSettings } from './engine/settings.js';
@@ -30,6 +31,7 @@ const BLEND_UNLOCK_STEADY = 12;
 
 let settings = loadSettings();
 let progress = loadProgress();
+beginSession();
 const wind = createWindDown();
 const world = createWorld($('scene'));
 let clipKeys = new Set();
@@ -108,7 +110,7 @@ function goSpot(name) {
 }
 
 function gardenOpen() {
-  return { blend: steadyCount(phonics()) >= BLEND_UNLOCK_STEADY && blendEligible().length >= 3 };
+  return { blend: daysRightCount(phonics(), 2) >= BLEND_UNLOCK_STEADY && blendEligible().length >= 3 };
 }
 
 function showGardenMenu() {
@@ -279,6 +281,17 @@ async function nextFarmPrompt(kind, id) {
   if (alive(id) && current) current.locked = false;
 }
 
+// What the grown-up corner shows per play spot; built from her saved progress, never drawn on her screens.
+const FARM_LABELS = { feed: 'counting', numeral: 'numerals', compare: 'more or less', add: 'adding', take: 'taking away', pattern: 'patterns', shape: 'shapes' };
+function grownUpOverview() {
+  const part = (label, name, order, show) => ({ label, sub: progress.subjects[name], order, show });
+  return [
+    { title: 'Sound Garden', view: spotView([part('sounds', 'phonics', order()), part('blend words', 'blend', blendEligible())]) },
+    { title: 'Akshar Pond', view: spotView([part('aksharas', 'akshar', AKSHAR_ORDER), part('two-letter words', 'join', joinWords(progress).map((w) => w.word)), part('आ words', 'matra', matraWords(progress).map((w) => w.word))]) },
+    { title: 'Counting Farm', view: spotView(Object.entries(FARM_LABELS).map(([kind, label]) => part(label, `farm:${kind}`, farmOrder(kind, settings.numberCap)))) },
+  ];
+}
+
 const farmApi = { world, say: (parts) => talk(parts), succeed: (misses, lead) => succeed(misses, lead) };
 
 async function onTraceDone(id, letter) {
@@ -301,9 +314,9 @@ function subjectInfo(name) {
   }
   return { sub: phonics(), ids: order() };
 }
-function recordAnswer(subject, target, misses) {
+function recordAnswer(subject, target, misses, wrong = []) {
   const { sub, ids } = subjectInfo(subject);
-  recordPrompt(sub, target, misses, ids);
+  recordPrompt(sub, target, misses, ids, { wrong });
   persist();
 }
 
@@ -328,7 +341,7 @@ async function finishPrompt(id) {
 function succeed(misses, lead = []) {
   const id = run;
   current.locked = true;
-  recordAnswer(current.subjectName, current.subjectId ?? current.target, misses);
+  recordAnswer(current.subjectName, current.subjectId ?? current.target, misses, current.round?.wrongIds);
   const cheer = [...lead, { text: rand(tx().cheer), lang: lang() }];
   if (current.wordAfter) cheer.unshift({ text: current.target, lang: 'en' });
   if (current.afterWord) cheer.unshift(current.afterWord);
@@ -424,6 +437,7 @@ $('grownup').onclick = () => {
   openParent($('parent'), {
     settings,
     progress,
+    overview: grownUpOverview,
     setSettings: (next) => { settings = { ...settings, ...next }; saveSettings(settings); },
     wake: () => { wake(); },
     reset: () => { clearProgress(); Object.assign(progress, freshProgress()); world.clearStickers(); },

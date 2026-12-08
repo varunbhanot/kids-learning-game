@@ -3,7 +3,7 @@
 export const GLOW_AFTER_MISSES = 2;
 
 export function createRound(targetId, optionIds) {
-  return { targetId, optionIds, misses: 0, done: false };
+  return { targetId, optionIds, misses: 0, wrongIds: [], done: false };
 }
 
 export function tap(round, id) {
@@ -13,6 +13,7 @@ export function tap(round, id) {
     return { result: 'right', misses: round.misses };
   }
   round.misses += 1;
+  round.wrongIds.push(id);
   return { result: 'miss', misses: round.misses, glow: round.misses >= GLOW_AFTER_MISSES };
 }
 

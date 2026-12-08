@@ -21,7 +21,7 @@ function seed(page, { met = 27, steady = 27, joinSteady = null } = {}) {
   const subjects = { akshar: sub(AKSHAR_ORDER.slice(0, met), steady) };
   if (joinSteady !== null) subjects.join = sub(JOIN_WORDS.map((w) => w.word), joinSteady);
   const progress = { version: 1, subjects, stickers: [], sinceSticker: 0 };
-  return page.addInitScript((p) => { if (!localStorage.getItem('mithu.progress.v1')) localStorage.setItem('mithu.progress.v1', JSON.stringify(p)); }, progress);
+  return page.addInitScript((p) => { if (!localStorage.getItem('mithu.progress.v2')) localStorage.setItem('mithu.progress.v1', JSON.stringify(p)); }, progress);
 }
 
 const enter = async (page, kind) => {
@@ -92,7 +92,7 @@ test('Akshar Pond journey: catch the letter, miss twice, sticker after 5, reload
   const after = await state(page);
   expect(after.aksharIntroduced.length).toBeGreaterThanOrEqual(3);
   expect(after.aksharIntroduced.slice(0, 3)).toEqual(['अ', 'आ', 'इ']);
-  const right = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('mithu.progress.v1')).subjects.akshar.items).reduce((n, i) => n + i.right, 0));
+  const right = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('mithu.progress.v2')).subjects.akshar.items).reduce((n, i) => n + i.right, 0));
   expect(right).toBeGreaterThanOrEqual(1);
   const origin = new URL(page.url()).origin;
   expect(requests.filter((u) => !u.startsWith(origin) && !u.startsWith('data:') && !u.startsWith('blob:'))).toEqual([]);

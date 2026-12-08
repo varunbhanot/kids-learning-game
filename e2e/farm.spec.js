@@ -106,7 +106,7 @@ test('Counting Farm journey: all seven activities, misses stay gentle, progress 
   const after = await state(page);
   expect(after.stickers).toBe(1);
   expect(after.sinceSticker).toBe(3);
-  const saved = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mithu.progress.v1')).subjects).sort());
+  const saved = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mithu.progress.v2')).subjects).sort());
   expect(saved).toEqual([...farmKinds.map((k) => `farm:${k}`), 'phonics'].sort());
 
   // after a reload the game reads its saved progress back: the sticker and the count toward the next one

@@ -7,17 +7,6 @@ import { saveClip, deleteClip, listClipKeys, getClip } from '../audio/clips.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const FARM_NAMES = { feed: 'counting', numeral: 'numerals', compare: 'more or less', add: 'adding', take: 'taking away', pattern: 'patterns', shape: 'shapes' };
-function farmSummary(progress) {
-  const parts = Object.entries(FARM_NAMES).flatMap(([kind, name]) => {
-    const sub = progress.subjects[`farm:${kind}`];
-    if (!sub) return [];
-    const steady = sub.introduced.filter((id) => sub.items[id].step === 2).length;
-    return [`${name} ${steady} of ${sub.introduced.length} steady`];
-  });
-  return parts.length ? parts.join(', ') : 'not played yet';
-}
-
 export function newGate(rng = Math.random) {
   const a = 12 + Math.floor(rng() * 8);
   const b = 6 + Math.floor(rng() * 4);
@@ -76,12 +65,9 @@ export function openParent(root, ctx) {
     const clipRow = (l) => `<div class="clip" data-letter="${l}"><b>${l}</b>
         <button class="small" data-act="rec">Record</button>
         ${keys.has(l) ? '<button class="small" data-act="play">Play</button><button class="small" data-act="del">Delete</button>' : '<span class="note">none</span>'}</div>`;
-    const sub = ctx.progress.subjects.phonics;
-    const met = sub ? sub.introduced.join(' ') : 'none yet';
-    const steady = sub ? sub.introduced.filter((id) => sub.items[id].step === 2).join(' ') || 'none yet' : 'none yet';
-    const ak = ctx.progress.subjects.akshar;
-    const akMet = ak ? ak.introduced.join(' ') : 'none yet';
-    const akSteady = ak ? ak.introduced.filter((id) => ak.items[id].step === 2).join(' ') || 'none yet' : 'none yet';
+    const know = (spot) => `<div data-testid="know-${esc(spot.title)}"><h4>${esc(spot.title)}</h4>${spot.view.played
+      ? `<p class="note"><b>Known:</b> ${esc(spot.view.known || 'none yet')}<br><b>Learning:</b> ${esc(spot.view.learning || 'nothing yet')}<br><b>Next up:</b> ${esc(spot.view.next || 'nothing more yet')}<br><b>Often mixed up:</b> ${esc(spot.view.mixed || 'nothing yet')}</p>`
+      : `<p class="note">Not played yet. Next up: ${esc(spot.view.next || 'nothing more yet')}</p>`}</div>`;
     root.innerHTML = `<div class="panel" role="dialog" aria-label="Grown-ups corner" data-testid="parent-panel">
       <h2>Grown-ups corner</h2>
       <p class="note" data-testid="parent-note">${esc(note)}</p>
@@ -105,8 +91,10 @@ export function openParent(root, ctx) {
       <h3>Record the Hindi letters</h3>
       <p class="note">Say each akshar once, as its name (up to 3 seconds). Mithu plays your recording in Akshar Pond; until then her own Hindi voice says it.</p>
       <div class="clips" lang="hi">${AKSHAR_ORDER.map(clipRow).join('')}</div>
-      <h3>What she has met</h3>
-      <p class="note">Sounds met: ${esc(met)}<br>Sounds steady: ${esc(steady)}<br>Aksharas met: ${esc(akMet)}<br>Aksharas steady: ${esc(akSteady)}<br>Counting Farm: ${esc(farmSummary(ctx.progress))}<br>Stickers: ${ctx.progress.stickers.length}</p>
+      <h3>What she knows</h3>
+      <p class="note">An item is known once she gets it right on several different days (the day she learns it, the next day, 3 days on and a week on). Only you see this.</p>
+      ${ctx.overview().map(know).join('')}
+      <p class="note">Stickers: ${ctx.progress.stickers.length}</p>
       <div class="row"><button class="small" id="p-wake">Wake the island</button>
       <button class="small" id="p-reset">Reset her progress</button></div>
       <p><button class="small primary" id="p-save">Save and close</button></p></div>`;

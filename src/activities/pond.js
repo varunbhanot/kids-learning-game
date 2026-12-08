@@ -1,6 +1,6 @@
 import { AKSHAR, JOIN_WORDS, MATRA_WORDS, eligibleWords, soundsAlike, syllables } from '../data/akshar.js';
 import { t } from '../data/strings.js';
-import { pickNext, choicesFor, steadyCount, stepOf, STEADY } from '../engine/adaptive.js';
+import { pickNext, choicesFor, daysRightCount, stepOf, STEADY } from '../engine/adaptive.js';
 import { DEVANAGARI } from '../world/textures.js';
 
 export const POND_KINDS = ['catch', 'first', 'join', 'matra', 'htrace'];
@@ -9,7 +9,8 @@ export const MATRA_UNLOCK_STEADY = 4; // steady two-letter words before the आ 
 const PETALS = ['#ffb3d9', '#c9b3ff', '#b3e6ff', '#ffe0a8', '#b9f0b0'];
 const MIN_WORDS = 3;
 
-const steadyOf = (sub) => (sub ? steadyCount(sub) : 0);
+// An item counts toward a gate once it has been right on two different days, not after two lucky taps.
+const steadyOf = (sub) => (sub ? daysRightCount(sub, 2) : 0);
 
 // Roman sound of one syllable for the English fallback: ज -> ja, रा -> raa.
 export const romanSyllable = (syl) => AKSHAR[syl[0]].r + (syl.length > 1 ? 'a' : '');
@@ -19,8 +20,8 @@ export const aksharMet = (progress) => new Set(progress.subjects.akshar?.introdu
 export const joinWords = (progress) => eligibleWords(JOIN_WORDS, aksharMet(progress));
 export const matraWords = (progress) => eligibleWords(MATRA_WORDS, aksharMet(progress));
 
-// Which pond activities are awake: words wait for 12 steady aksharas and 3 makeable words,
-// आ words wait for 4 steady two-letter words.
+// Which pond activities are awake: words wait for 12 aksharas right on two days and 3 makeable words,
+// आ words wait for 4 two-letter words right on two days.
 export function pondOpen(progress) {
   const join = steadyOf(progress.subjects.akshar) >= JOIN_UNLOCK_STEADY && joinWords(progress).length >= MIN_WORDS;
   const matra = join && steadyOf(progress.subjects.join) >= MATRA_UNLOCK_STEADY && matraWords(progress).length >= MIN_WORDS;

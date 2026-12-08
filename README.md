@@ -32,6 +32,16 @@ answered. She chooses where to play. Play winds down gently at the length a pare
 or off). Practice adapts out of sight: 7 of 10 prompts are things she knows, and a new letter joins when 4 of
 5 current ones are steady. Nothing leaves the device.
 
+An item counts as **known** only after first-try right answers on 4 different days, at least 11 days apart: the day
+she gets it (two in a row), the next day, 3 days later, a week later. Each right answer on or after the day an item
+is due moves it up one box; a miss moves it down one, never below "got it today". Known items return every 3 to 4
+weeks. Practice asks what is due today first (at most 20 different items a session), then what she is still
+learning, and a known item that is not due at most once a session. Harder games (Blend train, joining letters, आ
+words) open when enough items have been right on two different days. Days come from the tablet's own date. Progress is
+saved as version 2 (`mithu.progress.v2`); a version 1 save moves over on first load (steady becomes "asked next day"
+and due today, getting it and meeting become new), the old entry stays in place, and stickers carry over. The
+grown-up corner lists per play spot what is Known, Learning, Next up and Often mixed up; the child never sees it.
+
 ## Publishing and installing
 
 `.github/workflows/pages.yml` publishes `dist/` to GitHub Pages on every push to `main`, after the unit tests and
@@ -44,7 +54,7 @@ loads the newest publish, and the cache is replaced behind it; offline it opens 
 
 ## Layout
 
-- `src/engine/` adaptive practice, farm prompt generators (`numeracy.js`), round, progress store, settings, wind-down (pure, unit tested; shared by the play spots)
+- `src/engine/` adaptive practice and spaced boxes, grown-up view (`overview.js`), farm prompt generators (`numeracy.js`), round, progress store, settings, wind-down (pure, unit tested; shared by the play spots)
 - `src/data/` phonics and akshar content, tracing strokes and Mithu's words (English and Hindi)
 - `src/world/` three.js island, unicorn guide and choice cards
 - `src/activities/` finger tracing, the Akshar Pond prompts (`pond.js`) and the Counting Farm prompts (`farm.js`)

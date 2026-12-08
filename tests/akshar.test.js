@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { SWAR, CONJUNCTS, VYANJAN_ORDER, AKSHAR_ORDER, AKSHAR, JOIN_WORDS, MATRA_WORDS, eligibleWords, soundsAlike } from '../src/data/akshar.js';
 import { AKSHAR_STROKES } from '../src/data/akshar-strokes.js';
 import { guidePoints, isTraced, coverage } from '../src/activities/trace.js';
-import { createSubject, recordPrompt, STEADY } from '../src/engine/adaptive.js';
+import { createSubject, recordPrompt, STEADY, newItem } from '../src/engine/adaptive.js';
 import { pondPrompt, pondOpen, syllables, romanSyllable, JOIN_UNLOCK_STEADY } from '../src/activities/pond.js';
 
 // Intent: approved piece B - 13 swar, then 33 vyanjan plus क्ष त्र ज्ञ श्र; every akshar has a word and a picture.
@@ -117,8 +117,9 @@ describe('tracing akshar (approved piece B: top line drawn last)', () => {
 const steadyIds = (ids, steady) => {
   const s = createSubject(ids);
   s.introduced = ids.slice();
-  for (const id of ids) s.items[id] ??= { step: 0, seen: 0, right: 0, missed: 0 };
-  ids.slice(0, steady).forEach((id) => { s.items[id].step = STEADY; });
+  for (const id of ids) s.items[id] ??= newItem();
+  // steady on two different days: what opens a gate
+  ids.slice(0, steady).forEach((id) => { Object.assign(s.items[id], { step: STEADY, box: 1, due: 1, daysRight: 2 }); });
   return s;
 };
 const lcg = (seed = 3) => () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
