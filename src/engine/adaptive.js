@@ -132,7 +132,7 @@ export function pickNext(subject, rng = Math.random, day = dayNumber()) {
   const newer = ids.filter((id) => !isFamiliar(subject, id));
   let pool = slot === 'familiar' ? familiar : newer;
   if (pool.length === 0) pool = slot === 'familiar' ? newer : familiar;
-  // Everything left is known and already asked this session, or waiting for a day: ask any item rather than stall.
+  // Everything left is in box 2 on and already asked this session, or due items beyond the cap waiting for a day: ask any item rather than stall.
   if (pool.length === 0) pool = ids;
   const id = pickFrom(pool, subject, rng);
   remember(subject, id, day);
