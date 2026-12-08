@@ -24,7 +24,9 @@ import { farmOrder } from './engine/numeracy.js';
 import { openParent } from './ui/parent.js';
 import { registerOffline } from './pwa.js';
 import { AKSHAR_ORDER } from './data/akshar.js';
-import { POND_KINDS, pondPrompt, pondOpen, joinWords, matraWords } from './activities/pond.js';
+import { POND_KINDS, POND_RUNG_KINDS, pondPrompt, pondOpen, joinWords, matraWords } from './activities/pond.js';
+import { GARDEN_RUNG_KINDS, gardenRungPrompt } from './activities/garden.js';
+import { RUNGS, rungsOf, rungByKind, rungOrder, rungOpen, rungVisible, openRungs, unannounced } from './engine/ladder.js';
 
 registerOffline();
 
@@ -43,7 +45,8 @@ refreshClips();
 
 // Hindi needs a Hindi voice or the shipped Hindi clips; without either Mithu speaks English so she hears every prompt.
 // In Akshar Pond Mithu speaks Hindi whenever she can; the parent setting covers the rest.
-const inPond = () => screen === 'pond' || POND_KINDS.some((k) => screen === `activity:${k}`);
+const isPondKind = (k) => POND_KINDS.includes(k) || POND_RUNG_KINDS.includes(k);
+const inPond = () => screen === 'pond' || screen.startsWith('activity:') && isPondKind(screen.slice(9));
 const lang = () => ((settings.language === 'hi' || inPond()) && canSpeak('hi') ? 'hi' : 'en');
 const tx = () => t(lang());
 // Her name is the one thing the device voice says inside a Sarvam line; the words around it are clips.
@@ -57,6 +60,13 @@ const order = () => (settings.order === 'abc' ? ABC_ORDER : JOLLY_ORDER);
 const phonics = () => subjectOf(progress, 'phonics', order());
 const persist = () => saveProgress(progress);
 const phr = (key) => phrase(lang(), key);
+const ladderCtx = () => ({ progress, cap: settings.numberCap });
+const setWordBar = (text) => {
+  if (!text) return hide('wordbar');
+  $('wordbar').textContent = text;
+  $('wordbar').classList.toggle('long', [...text].length > 9);
+  show('wordbar');
+};
 
 // ---- screen state -------------------------------------------------------
 let screen = 'island';
@@ -99,6 +109,19 @@ function showIsland() {
   $('spot-farm').onclick = () => goSpot('farm');
   layoutSpots();
   show('spots');
+  if (greeted) announceWoke();
+}
+
+// When the next rung of a play spot opens, Mithu says so once on the island, one line for each spot that woke.
+// She does not send her anywhere: she still chooses where to play.
+async function announceWoke() {
+  if (screen !== 'island' || wind.asleep) return;
+  const fresh = unannounced(ladderCtx());
+  if (!fresh.length) return;
+  fresh.forEach((r) => { progress.woke[r.kind] = true; });
+  persist();
+  const spots = [...new Set(fresh.map((r) => r.spot))];
+  await talk(spots.map((spot) => ({ text: tx().woke[spot], lang: lang() })));
 }
 
 const layoutSpots = () => applySpotRow($('spots'), $('spots').children.length, innerWidth, innerHeight);
@@ -126,14 +149,16 @@ function showGardenMenu() {
   activitySpot = 'garden';
   world.flyTo('garden');
   const open = gardenOpen();
-  $('menu').classList.remove('farm');
+  $('menu').classList.remove('farm', 'many');
+  const doors = rungDoors('garden');
   $('menu').innerHTML =
     pick('Pop the sound', '🌼', 'act-pop') + pick('I spy', '🔎', 'act-ispy') +
-    pick('Blend train', open.blend ? '🚂' : '🌱', 'act-blend', open.blend ? '' : 'asleep') + pick('Trace', '✏️', 'act-trace');
+    pick('Blend train', open.blend ? '🚂' : '🌱', 'act-blend', open.blend ? '' : 'asleep') + pick('Trace', '✏️', 'act-trace') + doors.html;
   $('act-pop').onclick = () => startActivity('pop');
   $('act-ispy').onclick = () => startActivity('ispy');
   $('act-blend').onclick = () => (open.blend ? startActivity('blend') : talk([{ text: tx().friendSleeping, lang: lang() }]));
   $('act-trace').onclick = () => startActivity('trace');
+  doors.wire();
   show('menu', 'home');
   talk([{ text: tx().gardenWelcome, lang: lang() }]);
 }
@@ -144,8 +169,11 @@ function showFarmMenu() {
   activitySpot = 'farm';
   world.flyTo('farm');
   $('menu').classList.add('farm');
-  $('menu').innerHTML = FARM_MENU.map((m) => pick(m.label, m.icon, `farm-${m.kind}`)).join('');
+  const doors = rungDoors('farm');
+  $('menu').classList.toggle('many', FARM_MENU.length + doors.count > 7);
+  $('menu').innerHTML = FARM_MENU.map((m) => pick(m.label, m.icon, `farm-${m.kind}`)).join('') + doors.html;
   FARM_MENU.forEach((m) => { $(`farm-${m.kind}`).onclick = () => startActivity(`farm-${m.kind}`); });
+  doors.wire();
   show('menu', 'home');
   talk([{ text: tx().farm.welcome, lang: lang() }]);
 }
@@ -155,20 +183,33 @@ function showPondMenu() {
   screen = 'pond';
   activitySpot = 'pond';
   world.flyTo('pond');
-  $('menu').classList.remove('farm');
+  $('menu').classList.remove('farm', 'many');
+  const doors = rungDoors('pond');
   const open = pondOpen(progress);
   const door = (label, icon, id, isOpen) => pick(label, isOpen ? icon : '🌱', id, isOpen ? '' : 'asleep');
   $('menu').innerHTML =
     pick('Catch the letter', '🪷', 'act-catch') + pick('First sound', '🔎', 'act-first') +
     door('Join letters', '🔗', 'act-join', open.join) + door('Aa words', '📖', 'act-matra', open.matra) +
-    pick('Trace', '✏️', 'act-htrace');
+    pick('Trace', '✏️', 'act-htrace') + doors.html;
   $('act-catch').onclick = () => startActivity('catch');
   $('act-first').onclick = () => startActivity('first');
   $('act-join').onclick = () => (open.join ? startActivity('join') : talk([{ text: tx().friendSleeping, lang: lang() }]));
   $('act-matra').onclick = () => (open.matra ? startActivity('matra') : talk([{ text: tx().friendSleeping, lang: lang() }]));
   $('act-htrace').onclick = () => startActivity('htrace');
+  doors.wire();
   show('menu', 'home');
   talk([{ text: tx().pondWelcome, lang: lang() }]);
+}
+
+// The rungs of a play spot as menu doors: open ones play, and the next one shows asleep (🌱) once she has begun the one before.
+function rungDoors(spot) {
+  const ctx = ladderCtx();
+  const doors = rungsOf(spot).filter((r) => rungVisible(r, ctx)).map((r) => ({ r, open: rungOpen(r, ctx) }));
+  const html = doors.map(({ r, open }) => pick(r.label, open ? r.icon : '🌱', `rung-${r.kind}`, open ? '' : 'asleep')).join('');
+  const wire = () => doors.forEach(({ r, open }) => {
+    $(`rung-${r.kind}`).onclick = () => (open ? startActivity(spot === 'farm' ? `farm-${r.kind}` : r.kind) : talk([{ text: tx().friendSleeping, lang: lang() }]));
+  });
+  return { html, wire, count: doors.length };
 }
 
 // ---- activities ---------------------------------------------------------
@@ -190,7 +231,7 @@ function startActivity(kind) {
   if (wind.asleep) return showSleep();
   leave();
   screen = `activity:${kind}`;
-  activitySpot = kind.startsWith('farm-') ? 'farm' : POND_KINDS.includes(kind) ? 'pond' : 'garden';
+  activitySpot = kind.startsWith('farm-') ? 'farm' : isPondKind(kind) ? 'pond' : 'garden'; // garden rungs and the garden games share the garden
   $('back').textContent = { farm: '🐇', pond: '🪷', garden: '🌼' }[activitySpot];
   $('back').setAttribute('aria-label', `Back to the ${activitySpot}`);
   markPlaying(wind);
@@ -205,10 +246,11 @@ async function nextPondPrompt(activity, id) {
     akshar: subjectInfo('akshar').sub,
     join: activity === 'join' ? subjectInfo('join').sub : null,
     matra: activity === 'matra' ? subjectInfo('matra').sub : null,
+    rung: rungByKind(activity) ? subjectInfo(`rung:${activity}`).sub : null,
     hi: canSpeak('hi'),
     clips: clipKeys,
   });
-  if (p.wordBar) { $('wordbar').textContent = p.wordBar; show('wordbar'); } else hide('wordbar');
+  setWordBar(p.wordBar);
   if (p.kind === 'htrace') {
     screen = 'activity:htrace';
     current = { kind: p.kind, activity, target: p.target, locked: false, parts: p.parts, subjectName: p.subjectName };
@@ -223,10 +265,21 @@ async function nextPondPrompt(activity, id) {
   if (alive(id) && current) current.locked = false;
 }
 
+async function nextGardenRungPrompt(kind, id) {
+  busy = true;
+  const p = gardenRungPrompt(kind, { sub: subjectInfo(`rung:${kind}`).sub, lang: lang() });
+  setWordBar(p.wordBar);
+  current = { kind, activity: kind, round: createRound(p.target, p.cards.map((c) => c.id)), parts: p.parts, locked: true, target: p.target, subjectName: p.subjectName, wordBar: p.wordBar ?? null, afterWord: p.afterWord ?? null };
+  world.showCards(p.cards);
+  await talk(p.parts);
+  if (alive(id) && current) current.locked = false;
+}
+
 async function nextPrompt(activity, id) {
   if (!alive(id)) return;
   if (activity.startsWith('farm-')) return nextFarmPrompt(activity.slice(5), id);
-  if (POND_KINDS.includes(activity)) return nextPondPrompt(activity, id);
+  if (isPondKind(activity)) return nextPondPrompt(activity, id);
+  if (GARDEN_RUNG_KINDS.includes(activity)) return nextGardenRungPrompt(activity, id);
   let kind = activity;
   busy = true;
   const sub = phonics();
@@ -277,6 +330,7 @@ async function nextFarmPrompt(kind, id) {
   busy = true;
   const spec = buildFarmPrompt(kind, farmSubject(kind), { lang: lang(), T: tx(), cap: settings.numberCap, w: innerWidth, h: innerHeight });
   current = { ...spec, kind, activity: `farm-${kind}`, subjectName: `farm:${kind}`, locked: true };
+  setWordBar(spec.wordBar);
   world.showCards(spec.cards);
   for (const step of spec.script) {
     if (!alive(id)) return;
@@ -289,12 +343,14 @@ async function nextFarmPrompt(kind, id) {
 
 // What the grown-up corner shows per play spot; built from her saved progress, never drawn on her screens.
 const FARM_LABELS = { feed: 'counting', numeral: 'numerals', compare: 'more or less', add: 'adding', take: 'taking away', pattern: 'patterns', shape: 'shapes' };
+// A rung shows in the grown-up corner once she has begun it, so the lists stay short.
+const rungParts = (spot) => rungsOf(spot).filter((r) => progress.subjects[r.subject]).map((r) => ({ label: r.label.toLowerCase(), sub: progress.subjects[r.subject], order: rungOrder(r, ladderCtx()), show: String }));
 function grownUpOverview() {
   const part = (label, name, order, show) => ({ label, sub: progress.subjects[name], order, show });
   return [
-    { title: 'Sound Garden', view: spotView([part('sounds', 'phonics', order()), part('blend words', 'blend', blendEligible())]) },
-    { title: 'Akshar Pond', view: spotView([part('aksharas', 'akshar', AKSHAR_ORDER), part('two-letter words', 'join', joinWords(progress).map((w) => w.word)), part('आ words', 'matra', matraWords(progress).map((w) => w.word))]) },
-    { title: 'Counting Farm', view: spotView(Object.entries(FARM_LABELS).map(([kind, label]) => part(label, `farm:${kind}`, farmOrder(kind, settings.numberCap)))) },
+    { title: 'Sound Garden', view: spotView([part('sounds', 'phonics', order()), part('blend words', 'blend', blendEligible()), ...rungParts('garden')]) },
+    { title: 'Akshar Pond', view: spotView([part('aksharas', 'akshar', AKSHAR_ORDER), part('two-letter words', 'join', joinWords(progress).map((w) => w.word)), part('आ words', 'matra', matraWords(progress).map((w) => w.word)), ...rungParts('pond')]) },
+    { title: 'Counting Farm', view: spotView(Object.entries(FARM_LABELS).map(([kind, label]) => part(label, `farm:${kind}`, farmOrder(kind, settings.numberCap))).concat(rungParts('farm'))) },
   ];
 }
 
@@ -311,6 +367,10 @@ async function onTraceDone(id, letter) {
 
 // Finish: save, maybe a sticker, maybe sunset, then the next prompt.
 function subjectInfo(name) {
+  if (name.startsWith('rung:')) {
+    const ids = rungOrder(rungByKind(name.slice(5)), ladderCtx());
+    return { sub: subjectOf(progress, name, ids), ids };
+  }
   if (name === 'blend') { const ids = blendEligible(); return { sub: subjectOf(progress, 'blend', ids), ids }; }
   if (name.startsWith('farm:')) { const kind = name.slice(5); return { sub: farmSubject(kind), ids: farmOrder(kind, settings.numberCap) }; }
   if (name === 'akshar') return { sub: subjectOf(progress, 'akshar', AKSHAR_ORDER), ids: AKSHAR_ORDER };
@@ -421,7 +481,7 @@ let greeted = false;
 function greetOnce() {
   if (greeted) return;
   greeted = true;
-  if (screen === 'island' && !wind.asleep) talk(named('helloLead', 'helloTail', 'hello'));
+  if (screen === 'island' && !wind.asleep) talk(named('helloLead', 'helloTail', 'hello')).then(announceWoke);
 }
 $('scene').addEventListener('pointerdown', (e) => {
   greetOnce();
@@ -459,7 +519,8 @@ Promise.all([document.fonts.load('700 40px Andika'), document.fonts.load('700 40
 if (new URLSearchParams(location.search).has('hooks')) {
   // Read-only view for the browser journey; no way to answer for her.
   window.__mithu = {
-    state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, kind: current?.kind ?? null, word: current?.wordBar ?? null, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [], aksharIntroduced: progress.subjects.akshar?.introduced ?? [], farm: current?.view?.() ?? null }),
+    state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, kind: current?.kind ?? null, word: current?.wordBar ?? null, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [], aksharIntroduced: progress.subjects.akshar?.introduced ?? [], farm: current?.view?.() ?? null, woke: { ...progress.woke } }),
+    openRungs: () => openRungs(ladderCtx()).map((r) => r.kind),
     card: (cardId) => world.cardScreen(cardId),
     cardIds: () => world.cardIds(),
     cardReady: (id) => world.cardReady(id),

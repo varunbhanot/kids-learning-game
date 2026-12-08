@@ -3,9 +3,12 @@ import { t } from '../data/strings.js';
 import { phrase } from '../data/variety.js';
 import { rotator } from '../engine/rotate.js';
 import { pickNext, choicesFor, daysRightCount, stepOf, STEADY } from '../engine/adaptive.js';
+import { POND_WORD_LISTS } from '../engine/ladder.js';
 import { DEVANAGARI } from '../world/textures.js';
 
 export const POND_KINDS = ['catch', 'first', 'join', 'matra', 'htrace'];
+// The rungs that open after the first games; they are word games, so each has a word list in the ladder.
+export const POND_RUNG_KINDS = ['words2', 'words3', 'matrashort', 'matralong', 'hphrase'];
 export const JOIN_UNLOCK_STEADY = 12; // aksharas right on two days before words, as the blend train waits for 12 sounds
 export const MATRA_UNLOCK_STEADY = 4; // two-letter words right on two days before the आ words
 const PETALS = ['#ffb3d9', '#c9b3ff', '#b3e6ff', '#ffe0a8', '#b9f0b0'];
@@ -14,8 +17,15 @@ const MIN_WORDS = 3;
 // An item counts toward a gate once it has been right on two different days, not after two lucky taps.
 const steadyOf = (sub) => (sub ? daysRightCount(sub, 2) : 0);
 
-// Roman sound of one syllable for the English fallback: ज -> ja, रा -> raa.
-export const romanSyllable = (syl) => AKSHAR[syl[0]].r + (syl.length > 1 ? 'a' : '');
+// Roman sound of one syllable for the English fallback: ज -> ja, रा -> raa, कि -> ki, तं -> tan.
+const MATRA_ROMAN = { 'ा': ['a', false], 'ि': ['i', true], 'ी': ['ee', true], 'ु': ['u', true], 'ू': ['oo', true], 'े': ['e', true], 'ै': ['ai', true], 'ो': ['o', true], 'ौ': ['au', true], 'ं': ['n', false] };
+export function romanSyllable(syl) {
+  const base = AKSHAR[syl[0]].r;
+  const m = MATRA_ROMAN[syl[1]];
+  if (!m) return base;
+  const [sound, replacesA] = m;
+  return (replacesA && base.endsWith('a') ? base.slice(0, -1) : base) + sound;
+}
 export { syllables };
 
 export const aksharMet = (progress) => new Set(progress.subjects.akshar?.introduced ?? []);
@@ -34,12 +44,13 @@ const cardOf = (items, build) => items.map((x, i) => ({ ...build(x), petal: PETA
 
 // One prompt of a pond activity. `subjects` are { akshar, join, matra } progress subjects, `hi`
 // says Mithu can speak Hindi (a device voice, or the clips the game ships). Returns the target, the cards and what Mithu says.
-export function pondPrompt(kind, { akshar, join, matra, hi, clips = null, rng = Math.random, vrng = Math.random }) {
+export function pondPrompt(kind, { akshar, join, matra, rung = null, hi, clips = null, rng = Math.random, vrng = Math.random }) {
   const lang = hi ? 'hi' : 'en';
   const tx = t(lang);
-  if (kind === 'join' || kind === 'matra') {
-    const sub = kind === 'join' ? join : matra;
-    const words = kind === 'join' ? JOIN_WORDS : MATRA_WORDS;
+  if (kind in POND_WORD_LISTS) {
+    const sub = kind === 'join' ? join : kind === 'matra' ? matra : rung;
+    const words = POND_WORD_LISTS[kind];
+    const spell = kind !== 'hphrase'; // a phrase is said whole; spelling out every syllable of two words is too long
     const byWord = Object.fromEntries(words.map((w) => [w.word, w]));
     const target = pickNext(sub, rng).id;
     const ids = choicesFor(sub, target, 3, rng);
@@ -49,19 +60,19 @@ export function pondPrompt(kind, { akshar, join, matra, hi, clips = null, rng = 
     // Until the word is steady the question names the word (with a Hindi voice, after its letters);
     // once steady only the letters are said, and the word is named after the right tap (afterWord),
     // so the child does the joining. A single akshar plays the grown-up's recording when there is one.
-    const known = stepOf(sub, target) === STEADY;
+    const known = spell && stepOf(sub, target) === STEADY;
     const letter = (syl) => {
       const text = hi ? syl : romanSyllable(syl);
       return syl.length === 1 && clips?.has(syl) ? { clip: syl, fallback: text, fallbackLang: lang } : { text, lang };
     };
-    const letters = syllables(target).map(letter);
+    const letters = spell ? syllables(target).map(letter) : [];
     const parts = known
       ? [{ text: hi ? ask : phrase(lang, 'joinLetters', vrng), lang }, ...letters, { text: tail, lang }]
       : hi
         ? [{ text: ask, lang }, ...letters, { text: target, lang }, { text: tail, lang }]
         : [{ text: `${ask} ${w.wr}?`, lang }];
     const afterWord = known ? { text: hi ? target : w.wr, lang } : null;
-    return { kind, subjectName: kind, target, cards: cardOf(ids, (id) => ({ id, icon: byWord[id].icon })), parts, wordBar: target, afterWord };
+    return { kind, subjectName: kind === 'join' || kind === 'matra' ? kind : `rung:${kind}`, target, cards: cardOf(ids, (id) => ({ id, icon: byWord[id].icon })), parts, wordBar: target, afterWord };
   }
   const target = pickNext(akshar, rng).id;
   const row = AKSHAR[target];

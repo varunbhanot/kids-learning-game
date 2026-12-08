@@ -2,9 +2,9 @@
 // tests cannot drift from what the game says. A line is a clip or, past twenty, a clip around a number.
 import { STRINGS } from '../data/strings.js';
 import { EN_WORDS, HI_WORDS, WHOLE_SENTENCE_MAX } from '../data/numbers.js';
-import { PICTURE_WORDS, FIRST_SOUND_WORDS, BLEND_WORDS, ABC_ORDER } from '../data/phonics.js';
-import { AKSHAR, AKSHAR_WORDS, JOIN_WORDS, MATRA_WORDS, syllables } from '../data/akshar.js';
-import { PHRASES, GAPPED, feedFrames, sceneLine } from '../data/variety.js';
+import { PICTURE_WORDS, FIRST_SOUND_WORDS, BLEND_WORDS, ABC_ORDER, DIGRAPHS, DIGRAPH_WORDS, TRICKY_WORDS, ENGLISH_PHRASES } from '../data/phonics.js';
+import { AKSHAR, AKSHAR_WORDS, JOIN_WORDS, MATRA_WORDS, WORDS2, WORDS3, MATRA_SHORT_WORDS, MATRA_LONG_WORDS, HINDI_PHRASES, syllables } from '../data/akshar.js';
+import { PHRASES, GAPPED, SHAPE_GAPPED, LADDER_PHRASE_KEYS, feedFrames, sceneLine } from '../data/variety.js';
 import { FEED_SCENES, ADD_SCENES, TAKE_SCENES, TAKERS } from '../data/scenes.js';
 
 // The longest a shipped clip may run: the game stops waiting for one after this, and the maker rejects longer ones.
@@ -49,6 +49,34 @@ const SINGLE = ['gardenWelcome', 'stickerAsk', 'stickerPlaced', 'friendSleeping'
   'helloLead', 'helloTail', 'sunsetLead', 'sunsetTail'];
 const FARM_SINGLE = ['welcome'];
 
+// Lines of the skill ladder's rungs (read a word, sh ch th, before and after, and the rest). They are listed with
+// `rung: true` so the clip maker voices them and the tests can tell them from the lines every child hears at once.
+export function rungLines() {
+  const out = { en: new Set(), hi: new Set() };
+  const add = (lang, text) => { if (text) out[lang].add(text); };
+  for (const lang of ['en', 'hi']) {
+    const T = STRINGS[lang];
+    add(lang, T.and);
+    Object.values(T.woke).forEach((x) => add(lang, x));
+    for (const key of LADDER_PHRASE_KEYS) {
+      for (const text of PHRASES[lang][key]) {
+        if (SHAPE_GAPPED.has(key)) Object.values(T.farm.shapeNames).forEach((name) => add(lang, text.replace('{x}', name)));
+        else add(lang, text);
+      }
+    }
+  }
+  DIGRAPHS.forEach(({ sound, word }) => { add('en', soundLine(sound, word)); add('en', sound); add('en', word); });
+  DIGRAPH_WORDS.forEach(({ word }) => add('en', word));
+  TRICKY_WORDS.forEach((word) => add('en', word));
+  ENGLISH_PHRASES.forEach(({ phrase }) => add('en', phrase));
+  for (const w of [...WORDS2, ...WORDS3, ...MATRA_SHORT_WORDS, ...MATRA_LONG_WORDS]) {
+    add('hi', w.word);
+    syllables(w.word).forEach((s) => add('hi', s));
+  }
+  HINDI_PHRASES.forEach((w) => add('hi', w.word));
+  return out;
+}
+
 export function fixedLines() {
   const out = { en: new Set(), hi: new Set() };
   const add = (lang, text) => { if (text) out[lang].add(text); };
@@ -61,6 +89,7 @@ export function fixedLines() {
     FARM_SINGLE.forEach((k) => add(lang, F[k]));
     // Every phrasing of every question, try-again, glow and cheer; a {x} gap is a number or a shape name.
     for (const [key, list] of Object.entries(PHRASES[lang])) {
+      if (LADDER_PHRASE_KEYS.has(key)) continue;
       for (const text of list) {
         if (!GAPPED.has(key)) { add(lang, text); continue; }
         if (key === 'shape') { Object.values(F.shapeNames).forEach((name) => add(lang, text.replace('{x}', name))); continue; }
@@ -94,5 +123,7 @@ export function fixedLines() {
     add('hi', w.word);
     syllables(w.word).forEach((s) => add('hi', s));
   }
-  return [...out.en].map((text) => ({ lang: 'en', text })).concat([...out.hi].map((text) => ({ lang: 'hi', text })));
+  const rung = rungLines();
+  const extra = (lang) => [...rung[lang]].filter((text) => !out[lang].has(text)).map((text) => ({ lang, text, rung: true }));
+  return [...out.en].map((text) => ({ lang: 'en', text })).concat([...out.hi].map((text) => ({ lang: 'hi', text })), extra('en'), extra('hi'));
 }

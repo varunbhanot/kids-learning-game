@@ -18,6 +18,9 @@ export const STRINGS = {
     },
     fromWord: 'as in',
     pondWelcome: 'Welcome to Akshar Pond!',
+    and: 'and',
+    // Said once on the island when the next rung of a play spot wakes.
+    woke: { garden: 'Something new woke up in the garden!', pond: 'Something new woke up at the pond!', farm: 'Something new woke up on the farm!' },
   },
   hi: {
     helloLead: 'नमस्ते', helloTail: 'मैं मिठू हूँ। चलो कहाँ खेलें?',
@@ -35,6 +38,8 @@ export const STRINGS = {
     },
     pondWelcome: 'अक्षर तालाब में स्वागत है!',
     fromWord: 'से',
+    and: 'और',
+    woke: { garden: 'बगीचे में कुछ नया जाग गया!', pond: 'तालाब पर कुछ नया जाग गया!', farm: 'खेत पर कुछ नया जाग गया!' },
   },
 };
 export const t = (lang) => STRINGS[lang] ?? STRINGS.en;

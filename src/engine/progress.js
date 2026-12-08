@@ -16,7 +16,8 @@ function safeStorage() {
 }
 
 export function freshProgress() {
-  return { version: VERSION, subjects: {}, stickers: [], sinceSticker: 0 };
+  // `woke` remembers which new rungs Mithu has already announced, so each is announced once.
+  return { version: VERSION, subjects: {}, stickers: [], sinceSticker: 0, woke: {} };
 }
 
 const validShape = (data, version) =>
@@ -46,12 +47,12 @@ export function loadProgress(storage = safeStorage(), day = dayNumber()) {
     const raw = storage.getItem(KEY);
     if (raw !== null) {
       const data = JSON.parse(raw);
-      return validShape(data, VERSION) ? data : freshProgress();
+      return validShape(data, VERSION) ? { woke: {}, ...data } : freshProgress();
     }
     const legacy = JSON.parse(storage.getItem(LEGACY_KEY));
     if (!validShape(legacy, 1)) return freshProgress();
     // The version 1 entry stays where it is, so nothing is lost if the new one is ever refused.
-    const moved = migrateV1(legacy, day);
+    const moved = { woke: {}, ...migrateV1(legacy, day) };
     saveProgress(moved, storage);
     return moved;
   } catch {
