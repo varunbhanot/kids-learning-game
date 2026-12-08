@@ -39,4 +39,3 @@ export const STRINGS = {
 };
 export const t = (lang) => STRINGS[lang] ?? STRINGS.en;
 
-export const STICKERS = ['🦄', '🧚', '🌈', '⭐', '🦋', '🌸', '🏰', '👑', '🌙', '🍄', '🫧', '🪄', '🐇', '🌷', '🍭', '✨'];

@@ -7,7 +7,8 @@ import './look.js';
 import { applySpotRow } from './ui/spotrow.js';
 import { createWorld } from './world/world.js';
 import { JOLLY_ORDER, ABC_ORDER, FIRST_SOUND_WORDS, BLEND_WORDS } from './data/phonics.js';
-import { t, STICKERS } from './data/strings.js';
+import { t } from './data/strings.js';
+import { stickerName, stickerOptions } from './data/stickers.js';
 import { pickNext, recordPrompt, choicesFor, steadyCount } from './engine/adaptive.js';
 import { createRound, tap } from './engine/round.js';
 import { loadProgress, saveProgress, subjectOf, countPrompt, freshProgress, clearProgress } from './engine/progress.js';
@@ -81,7 +82,7 @@ function leave() {
   stopSpeaking();
   world.setTalking(false);
   world.clearStage();
-  hide('menu', 'trace', 'sticker', 'say', 'back', 'home', 'spots', 'wordbar');
+  hide('menu', 'trace', 'sticker', 'say', 'back', 'home', 'spots', 'wordbar', 'book', 'bookview');
 }
 
 const pick = (label, icon, id, cls = '') => `<button class="pick ${cls}" id="${id}" aria-label="${label}"><span class="icon">${icon}</span><span class="lb">${label}</span></button>`;
@@ -96,7 +97,7 @@ function showIsland() {
   $('spot-pond').onclick = () => goSpot('pond');
   $('spot-farm').onclick = () => goSpot('farm');
   layoutSpots();
-  show('spots');
+  show('spots', 'book');
 }
 
 const layoutSpots = () => applySpotRow($('spots'), $('spots').children.length, innerWidth, innerHeight);
@@ -362,8 +363,8 @@ function onCard(cardId) {
 }
 
 async function chooseSticker(id) {
-  const options = [...STICKERS].sort(() => Math.random() - 0.5).slice(0, 3);
-  $('sticker').innerHTML = `<div class="stickers" data-testid="stickers">${options.map((s) => `<button class="pick" data-sticker="${s}" aria-label="Sticker ${s}"><span class="icon"><span class="em">${s}</span></span></button>`).join('')}</div>`;
+  const options = stickerOptions(progress.stickers);
+  $('sticker').innerHTML = `<div class="stickers" data-testid="stickers">${options.map((s) => `<button class="pick" data-sticker="${s}" aria-label="Sticker ${stickerName(s, 'en')}"><span class="icon"><span class="em">${s}</span></span></button>`).join('')}</div>`;
   show('sticker');
   const done = new Promise((resolve) => {
     $('sticker').querySelectorAll('button').forEach((b) => { b.onclick = () => resolve(b.dataset.sticker); });
@@ -375,8 +376,29 @@ async function chooseSticker(id) {
   progress.stickers.push(chosen);
   world.addSticker(chosen, progress.stickers.length - 1);
   persist();
-  talk([{ text: tx().stickerPlaced, lang: lang() }]);
+  talk([{ text: stickerName(chosen, lang()), lang: lang() }, { text: tx().stickerPlaced, lang: lang() }]);
 }
+
+// ---- sticker book ---------------------------------------------------------
+// Every saved sticker, newest first: no counts and no empty places. A tap wiggles it and Mithu names it.
+function openBook() {
+  if (screen !== 'island' || wind.asleep) return;
+  hide('spots', 'book');
+  const tiles = progress.stickers.map((s, i) => ({ s, i })).reverse()
+    .map(({ s, i }) => `<button class="tile" data-sticker="${s}" data-index="${i}" aria-label="${stickerName(s, 'en')}"><span class="em">${s}</span></button>`).join('');
+  $('bookview').innerHTML = `<button id="book-close" class="round big" aria-label="Back to the island">🏝️</button><div class="shelf" data-testid="book">${tiles}</div>`;
+  show('bookview');
+  $('book-close').onclick = showIsland;
+  $('bookview').querySelectorAll('.tile').forEach((b) => {
+    b.onclick = () => {
+      b.classList.remove('wiggle');
+      void b.offsetWidth;
+      b.classList.add('wiggle');
+      talk([{ text: stickerName(b.dataset.sticker, lang()), lang: lang() }]);
+    };
+  });
+}
+$('book').onclick = openBook;
 
 // ---- sunset -------------------------------------------------------------
 function sunset() {
@@ -389,7 +411,7 @@ function showSleep(speak = false) {
   world.setNight(true);
   $('sleep').innerHTML = '<div class="moon" role="img" aria-label="Goodnight">🌙</div><div class="moon">💤</div>';
   show('sleep');
-  hide('spots', 'menu', 'home', 'back', 'say');
+  hide('spots', 'menu', 'home', 'back', 'say', 'book', 'bookview');
   if (speak) talk(named('sunsetLead', 'sunsetTail', 'sunset'));
 }
 function wake() {

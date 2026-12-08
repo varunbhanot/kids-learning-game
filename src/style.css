@@ -81,3 +81,20 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
   :root[data-shape="bubble"] .pick .lb { padding: 1px 6px; font-size: .7rem; white-space: normal; line-height: 1.15; }
   :root[data-shape="bubble"] #spots .pick, :root[data-shape="bubble"] #menu.farm .pick { width: 72px; min-height: 0; padding: 0; }
 }
+
+/* Sticker book: 📖 sits where Home sits on the other screens; the book is a soft shelf of cut-out stickers, newest first. */
+#book { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 14px; }
+#bookview { justify-content: flex-start; align-items: stretch; background: #d9c2f0cc; padding: 14px; gap: 10px; z-index: 4; }
+#bookview #book-close { flex: none; align-self: flex-start; }
+#bookview .shelf { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px; align-content: start; justify-items: center; padding: 6px 4px 72px; }
+#bookview .tile { width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; font-size: 3.2rem; background: var(--toon); box-shadow: var(--puff); transition: transform .35s cubic-bezier(.34, 1.56, .64, 1); }
+:root[data-ink="on"] #bookview .tile { border: 3px solid var(--edge); }
+:root[data-sticker="cutout"] #bookview .tile .em { filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 3px 2px #5b3a8c66); }
+#bookview .tile:active { transform: translateY(3px) scale(.92); transition-duration: .08s; }
+#bookview .tile.wiggle { animation: wiggle .6s ease; }
+@keyframes wiggle { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg) scale(1.1); } 45% { transform: rotate(12deg) scale(1.1); } 70% { transform: rotate(-6deg); } }
+@media (max-height: 400px) {
+  #bookview { flex-direction: row; gap: 8px; padding: 8px; }
+  #bookview .shelf { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px; height: 100%; }
+  #bookview .tile { width: 72px; height: 72px; font-size: 2.4rem; }
+}

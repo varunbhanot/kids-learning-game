@@ -5,6 +5,7 @@ import { EN_WORDS, HI_WORDS, WHOLE_SENTENCE_MAX } from '../data/numbers.js';
 import { PICTURE_WORDS, FIRST_SOUND_WORDS, BLEND_WORDS, ABC_ORDER } from '../data/phonics.js';
 import { AKSHAR, AKSHAR_WORDS, JOIN_WORDS, MATRA_WORDS, syllables } from '../data/akshar.js';
 import { PHRASES, GAPPED, feedFrames, sceneLine } from '../data/variety.js';
+import { STICKER_SETS } from '../data/stickers.js';
 import { FEED_SCENES, ADD_SCENES, TAKE_SCENES, TAKERS } from '../data/scenes.js';
 
 // The longest a shipped clip may run: the game stops waiting for one after this, and the maker rejects longer ones.
@@ -79,6 +80,8 @@ export function fixedLines() {
       TAKE_SCENES.forEach((sc) => { add(lang, sceneLine(lang, 'here', sc, n)); add(lang, sceneLine(lang, 'go', sc, n)); });
     }
   }
+  // Mithu names each sticker when it is picked and when it is tapped in the book.
+  for (const [, list] of STICKER_SETS) list.forEach(([, en, hi]) => { add('en', en); add('hi', hi); });
   // The garden's letters and picture words, spoken by the English voice, in both framings.
   for (const l of ABC_ORDER) {
     add('en', l);

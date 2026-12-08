@@ -1,0 +1,79 @@
+import { test, expect } from './base.js';
+import { openGame, state, enterActivity, playOnePrompt } from './helpers.js';
+import { STICKERS, stickerName } from '../src/data/stickers.js';
+
+// Intent: approved plan kilg-plan-soft-look-and-stickers, Part 2 - the picker offers stickers she lacks and Mithu names the pick;
+// the 📖 book on the island holds every saved sticker, newest first, with no counts and no empty places, a tap wiggles and
+// names one, 🏝️ closes it; her old save carries over.
+const seed = (page, stickers, extra = {}) => page.addInitScript(([st, more]) => {
+  localStorage.setItem('mithu.progress.v1', JSON.stringify({ version: 1, subjects: {}, stickers: st, sinceSticker: more.since ?? 0 }));
+  if (more.language) localStorage.setItem('mithu.settings.v1', JSON.stringify({ language: more.language, playMinutes: 0 }));
+}, [stickers, extra]);
+
+test('after five prompts the picker offers three stickers she lacks; the pick is saved and Mithu names it', async ({ page }) => {
+  const owned = STICKERS.slice(0, 14);
+  await seed(page, owned, { since: 4 });
+  await openGame(page);
+  await enterActivity(page, 'pop');
+  await playOnePrompt(page);
+  const offered = await page.locator('#sticker button').evaluateAll((bs) => bs.map((b) => b.dataset.sticker));
+  expect(offered).toHaveLength(3);
+  offered.forEach((s) => expect(owned).not.toContain(s));
+  const pick = offered[1];
+  await page.locator(`#sticker button[data-sticker="${pick}"]`).click();
+  await expect.poll(async () => (await state(page)).stickers).toBe(15);
+  await expect.poll(() => page.evaluate(() => window.__mithu.playedClips())).toContain(`en|${stickerName(pick, 'en')}`);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mithu.progress.v1')).stickers.at(-1))).toBe(pick);
+});
+
+test('a save that already holds all 96 still gets three to choose from', async ({ page }) => {
+  await seed(page, STICKERS, { since: 4 });
+  await openGame(page);
+  await enterActivity(page, 'pop');
+  await playOnePrompt(page);
+  await expect(page.locator('#sticker button')).toHaveCount(3);
+});
+
+test('the book finds all 60 stickers, newest first, with no counts; a tap wiggles and names one; the island button closes it', async ({ page }) => {
+  const saved = [...STICKERS.slice(0, 30), ...STICKERS.slice(60, 90)];
+  await seed(page, saved);
+  await openGame(page);
+  await page.click('#book');
+  const tiles = page.locator('#bookview .tile');
+  await expect(tiles).toHaveCount(60);
+  expect(await tiles.evaluateAll((ts) => ts.map((t) => t.dataset.sticker))).toEqual([...saved].reverse());
+  // no counts or captions: a tile holds only its picture
+  expect(await tiles.evaluateAll((ts) => ts.every((t) => t.textContent === t.dataset.sticker))).toBe(true);
+  // no empty places: every tile is a real picture, drawn at one size
+  const sizes = await tiles.evaluateAll((ts) => [...new Set(ts.map((t) => `${t.offsetWidth}x${t.offsetHeight}`))]);
+  expect(sizes).toHaveLength(1);
+  await tiles.nth(59).scrollIntoViewIfNeeded();
+  await tiles.nth(59).click();
+  await expect(tiles.nth(59)).toHaveClass(/wiggle/);
+  await expect.poll(() => page.evaluate(() => window.__mithu.playedClips())).toContain(`en|${stickerName(saved[0], 'en')}`);
+  await page.click('#book-close');
+  await expect(page.locator('#bookview')).toBeHidden();
+  await expect(page.locator('#spots')).toBeVisible();
+});
+
+test('the book names a sticker in Hindi when the grown-up picks Hindi', async ({ page }) => {
+  await seed(page, ['🦄', '🐄'], { language: 'hi' });
+  await page.goto('/?hooks=1');
+  await expect.poll(async () => (await state(page)).screen).toBe('island');
+  await page.click('#book');
+  await page.locator('#bookview .tile').first().click();
+  await expect.poll(() => page.evaluate(() => window.__mithu.spoken())).toContain(stickerName('🐄', 'hi'));
+});
+
+test('the 📖 button shows on the island only, and the old 48-sticker save is all in the book', async ({ page }) => {
+  await seed(page, Array.from({ length: 48 }, (_, i) => STICKERS[i % 16]));
+  await openGame(page);
+  await expect(page.locator('#book')).toBeVisible();
+  const [bk, sp] = await Promise.all([page.locator('#book').boundingBox(), page.locator('#spots').boundingBox()]);
+  expect(bk.y + bk.height).toBeLessThan(sp.y);
+  await page.click('#spot-garden');
+  await expect(page.locator('#book')).toBeHidden();
+  await page.click('#home');
+  await page.click('#book');
+  await expect(page.locator('#bookview .tile')).toHaveCount(48);
+});

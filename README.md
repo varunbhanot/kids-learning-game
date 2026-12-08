@@ -1,6 +1,7 @@
 # Mithu's Island
 
 A calm, pressure-free 3D island for a UKG child, built with plain JavaScript, three.js 0.187 and Vite.
+Every 5 prompts she picks one of 96 stickers (six sets of 16; the picker offers ones she lacks) and the 📖 book on the island keeps them all, newest first; Mithu names each in English or Hindi.
 A unicorn guide, Mithu, speaks every prompt. The **Sound Garden** (English phonics), **Akshar Pond**
 (Hindi) and the **Counting Farm** (maths) are all built.
 
