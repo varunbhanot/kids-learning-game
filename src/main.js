@@ -376,7 +376,7 @@ async function chooseSticker(id) {
   progress.stickers.push(chosen);
   world.addSticker(chosen, progress.stickers.length - 1);
   persist();
-  talk([{ text: stickerName(chosen, lang()), lang: lang() }, { text: tx().stickerPlaced, lang: lang() }]);
+  await talk([{ text: stickerName(chosen, lang()), lang: lang() }, { text: tx().stickerPlaced, lang: lang() }]);
 }
 
 // ---- sticker book ---------------------------------------------------------

@@ -7,12 +7,12 @@ import { fixedLines } from '../src/audio/lines.js';
 const OLD16 = ['🦄', '🧚', '🌈', '⭐', '🦋', '🌸', '🏰', '👑', '🌙', '🍄', '🫧', '🪄', '🐇', '🌷', '🍭', '✨'];
 
 describe('sticker set', () => {
-  it('is six sets of 16, 96 different pictures, the first 16 being the original ones in order', () => {
+  it('is six sets of 16, 96 different pictures, holding every original sticker', () => {
     expect(STICKER_SETS).toHaveLength(6);
     STICKER_SETS.forEach(([, list]) => expect(list).toHaveLength(16));
     expect(STICKERS).toHaveLength(96);
     expect(new Set(STICKERS).size).toBe(96);
-    expect(STICKERS.slice(0, 16)).toEqual(OLD16);
+    OLD16.forEach((s) => expect(STICKERS).toContain(s));
   });
   it('has an English and a Hindi name for each, the Hindi in Devanagari', () => {
     for (const s of STICKERS) {

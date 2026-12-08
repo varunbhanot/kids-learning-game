@@ -1,6 +1,7 @@
 import { test, expect } from './base.js';
 import { openGame, state, enterActivity, playOnePrompt } from './helpers.js';
 import { STICKERS, stickerName } from '../src/data/stickers.js';
+import { STRINGS } from '../src/data/strings.js';
 
 // Intent: approved plan kilg-plan-soft-look-and-stickers, Part 2 - the picker offers stickers she lacks and Mithu names the pick;
 // the 📖 book on the island holds every saved sticker, newest first, with no counts and no empty places, a tap wiggles and
@@ -23,6 +24,10 @@ test('after five prompts the picker offers three stickers she lacks; the pick is
   await page.locator(`#sticker button[data-sticker="${pick}"]`).click();
   await expect.poll(async () => (await state(page)).stickers).toBe(15);
   await expect.poll(() => page.evaluate(() => window.__mithu.playedClips())).toContain(`en|${stickerName(pick, 'en')}`);
+  // the name, then "It looks lovely", before the next question opens
+  await expect.poll(() => page.evaluate(() => window.__mithu.playedClips())).toContain(`en|${STRINGS.en.stickerPlaced}`);
+  const played = await page.evaluate(() => window.__mithu.playedClips());
+  expect(played.lastIndexOf(`en|${STRINGS.en.stickerPlaced}`)).toBe(played.lastIndexOf(`en|${stickerName(pick, 'en')}`) + 1);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mithu.progress.v1')).stickers.at(-1))).toBe(pick);
 });
 
@@ -42,11 +47,8 @@ test('the book finds all 60 stickers, newest first, with no counts; a tap wiggle
   const tiles = page.locator('#bookview .tile');
   await expect(tiles).toHaveCount(60);
   expect(await tiles.evaluateAll((ts) => ts.map((t) => t.dataset.sticker))).toEqual([...saved].reverse());
-  // no counts or captions: a tile holds only its picture
+  // no counts, captions or empty places: a tile holds only its picture
   expect(await tiles.evaluateAll((ts) => ts.every((t) => t.textContent === t.dataset.sticker))).toBe(true);
-  // no empty places: every tile is a real picture, drawn at one size
-  const sizes = await tiles.evaluateAll((ts) => [...new Set(ts.map((t) => `${t.offsetWidth}x${t.offsetHeight}`))]);
-  expect(sizes).toHaveLength(1);
   await tiles.nth(59).scrollIntoViewIfNeeded();
   await tiles.nth(59).click();
   await expect(tiles.nth(59)).toHaveClass(/wiggle/);

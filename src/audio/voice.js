@@ -108,6 +108,7 @@ export async function say(parts, hooks = {}) {
     if (mine !== token) return false;
     if (part.clip) {
       const blob = await getClip(part.clip);
+      if (mine !== token) return false;
       const played = blob ? await playBlob(blob) : false;
       if (!played && mine === token) await speakText(part.fallback ?? part.clip, part.fallbackLang ?? 'en');
     } else {
@@ -118,6 +119,8 @@ export async function say(parts, hooks = {}) {
         for (const key of keys) {
           if (mine !== token) return false;
           const blob = await fetchClip(key);
+          // Stopped while the clip was loading: it must not start over whatever is being said now.
+          if (mine !== token) return false;
           if (!blob || !(await playBlob(blob, key))) { played = false; break; }
         }
       }

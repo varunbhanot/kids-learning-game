@@ -1,5 +1,5 @@
-// The 96 stickers, six sets of 16, every one Emoji 14 or older so a tablet draws it. The first set is the
-// original 16 and keeps its order, so saved stickers stay valid. `en` and `hi` are what Mithu says for each.
+// The 96 stickers, six sets of 16, every one Emoji 14 or older so a tablet draws it. Saves hold the pictures
+// themselves; the original 16 stay in the first set so every old sticker still has a name. `en` and `hi` are what Mithu says.
 export const STICKER_SETS = [
   ['Magic', [
     ['🦄', 'unicorn', 'यूनिकॉर्न'], ['🧚', 'fairy', 'परी'], ['🌈', 'rainbow', 'इंद्रधनुष'], ['⭐', 'star', 'तारा'],
