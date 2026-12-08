@@ -218,6 +218,14 @@ describe('what wakes up in the pond', () => {
     expect(pondOpen(met(withWords, 11)).join).toBe(false);
     expect(pondOpen(met(withWords, 12)).join).toBe(true);
   });
+  // Source: KILG-40 Part 1: gates count items right on two different days, not two lucky taps on one.
+  it('twelve aksharas steady on one day only do not open the words; a second day does', () => {
+    const one = met(withWords, 12);
+    Object.values(one.subjects.akshar.items).forEach((i) => { if (i.step === STEADY) i.daysRight = 1; });
+    expect(pondOpen(one).join).toBe(false);
+    Object.values(one.subjects.akshar.items).forEach((i) => { if (i.step === STEADY) i.daysRight = 2; });
+    expect(pondOpen(one).join).toBe(true);
+  });
   it('two-letter words sleep until three of them can be made from met letters', () => {
     expect(pondOpen(met(AKSHAR_ORDER.slice(0, 15), 15)).join).toBe(false);
   });
