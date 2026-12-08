@@ -12,7 +12,8 @@ import { loadProgress, saveProgress, subjectOf, countPrompt, freshProgress, clea
 import { loadSettings, saveSettings } from './engine/settings.js';
 import { createWindDown, markPlaying, checkAtRoundEnd } from './engine/winddown.js';
 import { say, stopSpeaking, spoken, playedClips, canSpeak, findVoice, manifestReady } from './audio/voice.js';
-import { exampleWord, soundLine } from './audio/lines.js';
+import { soundLine } from './audio/lines.js';
+import { phrase, pictureWord } from './data/variety.js';
 import { listClipKeys } from './audio/clips.js';
 import { mountTrace } from './activities/trace.js';
 import { FARM_MENU, buildFarmPrompt } from './activities/farm.js';
@@ -51,7 +52,7 @@ function named(lead, tail, whole) {
 const order = () => (settings.order === 'abc' ? ABC_ORDER : JOLLY_ORDER);
 const phonics = () => subjectOf(progress, 'phonics', order());
 const persist = () => saveProgress(progress);
-const rand = (list) => list[Math.floor(Math.random() * list.length)];
+const phr = (key) => phrase(lang(), key);
 
 // ---- screen state -------------------------------------------------------
 let screen = 'island';
@@ -170,10 +171,10 @@ function blendEligible() {
 
 // "s, as in sun": letter and word go to the English voice, the joining word to the Hindi one.
 function soundParts(letter) {
-  const word = exampleWord(letter);
-  if (clipKeys.has(letter)) return [{ clip: letter, fallback: soundLine(letter) }];
+  const { word } = pictureWord(letter);
+  if (clipKeys.has(letter)) return [{ clip: letter, fallback: soundLine(letter, word) }];
   if (lang() === 'hi') return [{ text: letter, lang: 'en' }, { text: t('hi').soundJoin, lang: 'hi' }, { text: word, lang: 'en' }];
-  return [{ text: soundLine(letter), lang: 'en' }];
+  return [{ text: soundLine(letter, word), lang: 'en' }];
 }
 const letterPart = (letter) => (clipKeys.has(letter) ? { clip: letter, fallback: letter } : { text: letter, lang: 'en' });
 
@@ -221,7 +222,6 @@ async function nextPrompt(activity, id) {
   let kind = activity;
   busy = true;
   const sub = phonics();
-  const phase = tx();
   let target, parts, cards, subjectName = 'phonics';
   let wordAfter = false;
   const next = pickNext(sub);
@@ -230,11 +230,11 @@ async function nextPrompt(activity, id) {
   if (kind === 'pop') {
     const ids = choicesFor(sub, target, 3);
     cards = ids.map((l, i) => ({ id: l, text: l, petal: PETALS[i % PETALS.length] }));
-    parts = [{ text: phase.popAsk, lang: lang() }, ...soundParts(target)];
+    parts = [{ text: phr('popAsk'), lang: lang() }, ...soundParts(target)];
   } else if (kind === 'ispy') {
     const ids = choicesFor(sub, target, 3, Math.random, (l) => FIRST_SOUND_WORDS[l]);
-    cards = ids.map((l, i) => ({ id: l, icon: FIRST_SOUND_WORDS[l].icon, petal: PETALS[i % PETALS.length] }));
-    parts = [{ text: phase.ispyAsk, lang: lang() }, letterPart(target)];
+    cards = ids.map((l, i) => ({ id: l, icon: pictureWord(l).icon, petal: PETALS[i % PETALS.length] }));
+    parts = [{ text: phr('ispyAsk'), lang: lang() }, letterPart(target)];
   } else if (kind === 'blend') {
     const s = subjectInfo('blend').sub;
     subjectName = 'blend';
@@ -245,11 +245,11 @@ async function nextPrompt(activity, id) {
     // once a grown-up has recorded them; the word is then named after her right tap.
     const recorded = [...target].every((l) => clipKeys.has(l));
     wordAfter = recorded;
-    parts = [...[...target].map(letterPart), ...(recorded ? [] : [{ text: target, lang: 'en' }]), { text: phase.blendTail, lang: lang() }];
+    parts = [...[...target].map(letterPart), ...(recorded ? [] : [{ text: target, lang: 'en' }]), { text: phr('blendTail'), lang: lang() }];
   } else {
     const letter = target;
     screen = 'activity:trace';
-    parts = [{ text: phase.traceAsk, lang: lang() }, ...soundParts(letter)];
+    parts = [{ text: phr('traceAsk'), lang: lang() }, ...soundParts(letter)];
     current = { kind, activity, target: letter, locked: false, parts, subjectName };
     $('trace').classList.remove('hidden');
     traceHandle = mountTrace($('trace'), letter, () => onTraceDone(id, letter));
@@ -285,7 +285,7 @@ async function onTraceDone(id, letter) {
   if (!alive(id) || !current || current.locked) return;
   current.locked = true;
   world.cheer(8);
-  await talk([{ text: rand(tx().cheer), lang: lang() }]);
+  await talk([{ text: phr('cheer'), lang: lang() }]);
   world.cheer(0.6);
   await finishPrompt(id);
 }
@@ -329,7 +329,7 @@ function succeed(misses, lead = []) {
   const id = run;
   current.locked = true;
   recordAnswer(current.subjectName, current.subjectId ?? current.target, misses);
-  const cheer = [...lead, { text: rand(tx().cheer), lang: lang() }];
+  const cheer = [...lead, { text: phr('cheer'), lang: lang() }];
   if (current.wordAfter) cheer.unshift({ text: current.target, lang: 'en' });
   if (current.afterWord) cheer.unshift(current.afterWord);
   world.cheer(8);
@@ -346,10 +346,10 @@ function onCard(cardId) {
     succeed(r.misses);
   } else if (r.result === 'miss') {
     world.wiggle(cardId);
-    const parts = [{ text: tx().tryAgain, lang: lang() }, ...current.parts];
+    const parts = [{ text: phr('tryAgain'), lang: lang() }, ...current.parts];
     if (r.glow) {
       world.glow(current.target);
-      parts.push({ text: tx().glow, lang: lang() });
+      parts.push({ text: phr('glow'), lang: lang() });
     }
     talk(parts);
   }

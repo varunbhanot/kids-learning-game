@@ -1,3 +1,4 @@
+import { PHRASES } from '../src/data/variety.js';
 import { test, expect } from './base.js';
 import { state, openGame, waitPrompt, answerRight, drawLetter, openParentCorner } from './helpers.js';
 import { JOLLY_ORDER } from '../src/data/phonics.js';
@@ -22,7 +23,7 @@ test('I spy plays one prompt and Home leaves', async ({ page }) => {
   await page.click('#act-ispy');
   await waitPrompt(page);
   const said = await page.evaluate(() => window.__mithu.spoken());
-  expect(said.join(' ')).toContain('I spy with my little eye');
+  expect(PHRASES.en.ispyAsk.some((x) => said.join(' ').includes(x))).toBe(true);
   await answerRight(page);
   await goHome(page);
 });
@@ -114,7 +115,7 @@ test('Hindi mode says the sound line in three parts', async ({ page }) => {
   const i = said.indexOf('जैसे');
   expect(i).toBeGreaterThan(1);
   expect(said[i - 1]).toHaveLength(1);
-  expect(said[i + 1]).toMatch(/^[a-z]{3,}$/);
+  expect(said[i + 1]).toMatch(/^[a-z-]{2,}$/);
 });
 
 // Intent: the blend train says the word before she picks only until every sound of that word is

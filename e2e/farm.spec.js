@@ -1,3 +1,5 @@
+import { FEED_SCENES, ADD_SCENES } from '../src/data/scenes.js';
+import { sceneLine } from '../src/data/variety.js';
 import { test, expect } from './base.js';
 import fs from 'node:fs';
 import { state, openGame, waitPrompt, answerRight, answerWrong, tapCard, enterActivity, playOnePrompt, pickSticker, openParentCorner } from './helpers.js';
@@ -175,11 +177,11 @@ test('with Hindi picked, Mithu counts bananas in Hindi and uses the singular for
   const said = await page.evaluate(() => window.__mithu.spoken());
   expect(said).toContain('एक');
   expect(said).toContain('दो');
-  expect(said.some((x) => x.includes('दो केले दो'))).toBe(true);
+  expect(said.some((x) => FEED_SCENES.some((sc) => x === sc.hi.many))).toBe(true);
   await page.click('#back');
   await page.click('#farm-add');
   await waitPrompt(page);
-  expect((await page.evaluate(() => window.__mithu.spoken())).some((x) => x === 'तालाब में एक बत्तख तैर रही है।')).toBe(true);
+  expect((await page.evaluate(() => window.__mithu.spoken())).some((x) => ADD_SCENES.some((sc) => x === sceneLine('hi', 'here', sc, 1)))).toBe(true);
 });
 
 // Intent: approved plan - "a tablet or phone": the farm plays on a landscape phone and a portrait phone.

@@ -1,3 +1,4 @@
+import { PHRASES } from '../src/data/variety.js';
 import { test, expect } from './base.js';
 import { state, openGame, waitPrompt, answerRight, answerWrong, playOnePrompt, pickSticker, drawLetter, tapCard, openParentCorner } from './helpers.js';
 import { AKSHAR_ORDER, JOIN_WORDS } from '../src/data/akshar.js';
@@ -65,7 +66,7 @@ test('Akshar Pond journey: catch the letter, miss twice, sticker after 5, reload
   expect(first.kind).toBe('catch');
   expect(AKSHAR_ORDER).toContain(first.target);
   const said = await page.evaluate(() => window.__mithu.spoken());
-  expect(said.join(' ')).toContain('कौन सा अक्षर है?');
+  expect(PHRASES.hi.catchAsk.some((x) => said.includes(x))).toBe(true);
   expect(said.some((x) => x.startsWith(first.target + ' से'))).toBe(true);
 
   await answerWrong(page);
@@ -108,7 +109,7 @@ test('without a Hindi voice or clips the pond speaks roman names in English', as
   await enter(page, 'catch');
   await waitPrompt(page);
   const said = (await page.evaluate(() => window.__mithu.spoken())).join(' ');
-  expect(said).toContain('Which letter is');
+  expect(PHRASES.en.catchAsk.some((x) => said.includes(x))).toBe(true);
   expect(said).not.toMatch(/[ऀ-ॿ]/);
 });
 

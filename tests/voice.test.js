@@ -13,6 +13,7 @@ import { POND_KINDS, pondPrompt } from '../src/activities/pond.js';
 import { STEADY } from '../src/engine/adaptive.js';
 import { maxClipBytes } from '../scripts/voice-config.mjs';
 import { statSync } from 'node:fs';
+import { PHRASES } from '../src/data/variety.js';
 import { exampleWord, soundLine, clipKey, fixedLines, resolveClips, splitAtNumber } from '../src/audio/lines.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -49,10 +50,14 @@ describe('every line has a clip', () => {
       const sub = createSubject(order);
       for (const id of order) { sub.introduced.includes(id) || sub.introduced.push(id); sub.items[id] ??= { step: 0, seen: 0, right: 0, missed: 0 }; }
       const rng = lcg(5);
-      for (let i = 0; i < 150; i++) {
-        const spec = buildFarmPrompt(kind, sub, { lang, T: STRINGS[lang], cap: 100, rng, w: 1180, h: 820 });
+      const vrng = lcg(11);
+      for (let i = 0; i < 400; i++) {
+        const spec = buildFarmPrompt(kind, sub, { lang, T: STRINGS[lang], cap: 100, rng, vrng, w: 1180, h: 820 });
         const said = [...spec.parts, ...spec.script.flatMap((s) => s.say ?? [])];
         said.forEach((p) => resolveClips(p.text, p.lang, has) || unresolved.add(p.text));
+        // the sentence she hears after a right tap and after a miss is spoken from clips too
+        const api = { world: { wiggle() {}, glow() {}, moveCard() {}, bloom() {} }, say: (parts) => parts.forEach((p) => resolveClips(p.text, p.lang, has) || unresolved.add(p.text)), succeed: (m, lead = []) => lead.forEach((p) => resolveClips(p.text, p.lang, has) || unresolved.add(p.text)) };
+        if (kind === 'feed') { spec.tap('bunny', api); for (let k = 0; k < spec.target; k++) spec.tap(`b${k}`, api); spec.tap('bunny', api); }
       }
     }
     expect([...unresolved]).toEqual([]);
@@ -70,12 +75,13 @@ describe('every line has a clip', () => {
     for (const kind of POND_KINDS) {
       for (const [steady, clips] of [[0, null], [99, null], [0, new Set(AKSHAR_ORDER.slice(0, 20))]]) {
         const rng = lcg(7);
-        for (let i = 0; i < 200; i++) {
+        const vrng = lcg(13);
+        for (let i = 0; i < 400; i++) {
           const p = pondPrompt(kind, {
             akshar: subject(AKSHAR_ORDER, steady),
             join: subject(JOIN_WORDS.map((w) => w.word), steady),
             matra: subject(MATRA_WORDS.map((w) => w.word), steady),
-            hi: true, clips, rng,
+            hi: true, clips, rng, vrng,
           });
           [...p.parts, ...(p.afterWord ? [p.afterWord] : [])].filter((x) => x.text)
             .forEach((x) => resolveClips(x.text, x.lang, has) || unresolved.add(`${kind}: ${x.text}`));
@@ -106,16 +112,19 @@ describe('numbers past twenty are joined from two clips', () => {
     for (const lang of ['en', 'hi']) {
       const words = lang === 'en' ? EN_WORDS : HI_WORDS;
       for (let n = 21; n <= 100; n++) {
-        const line = STRINGS[lang].farm.findNumber(words[n]);
-        const pieces = splitAtNumber(line, lang);
-        expect(pieces).toContain(words[n]);
-        expect(pieces.join(' ').replace(/[.?!।,\s]/g, '')).toBe(line.replace(/[.?!।,\s]/g, ''));
+        for (const template of PHRASES[lang].findNumber) {
+          const line = template.replace('{x}', words[n]);
+          const pieces = splitAtNumber(line, lang);
+          expect(pieces).toContain(words[n]);
+          expect(pieces.join(' ').replace(/[.?!।,\s]/g, '')).toBe(line.replace(/[.?!।,\s]/g, ''));
+        }
       }
     }
   });
   it('a number up to twenty is not split: the whole sentence is one clip', () => {
-    expect(splitAtNumber(STRINGS.en.farm.findNumber('twenty'), 'en')).toBeNull();
-    expect(splitAtNumber(STRINGS.hi.farm.findNumber('बीस'), 'hi')).toBeNull();
+    for (const [lang, w] of [['en', 'twenty'], ['hi', 'बीस']]) {
+      for (const template of PHRASES[lang].findNumber) expect(splitAtNumber(template.replace('{x}', w), lang)).toBeNull();
+    }
   });
 });
 

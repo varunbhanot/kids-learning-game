@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SWAR, CONJUNCTS, VYANJAN_ORDER, AKSHAR_ORDER, AKSHAR, JOIN_WORDS, MATRA_WORDS, eligibleWords, soundsAlike } from '../src/data/akshar.js';
+import { SWAR, CONJUNCTS, VYANJAN_ORDER, AKSHAR_ORDER, AKSHAR, AKSHAR_WORDS, JOIN_WORDS, MATRA_WORDS, eligibleWords, soundsAlike } from '../src/data/akshar.js';
 import { AKSHAR_STROKES } from '../src/data/akshar-strokes.js';
 import { guidePoints, isTraced, coverage } from '../src/activities/trace.js';
 import { createSubject, recordPrompt, STEADY } from '../src/engine/adaptive.js';
@@ -29,6 +29,17 @@ describe('akshar content', () => {
     for (const a of first) expect(AKSHAR[a].word.startsWith(a), a).toBe(true);
     const icons = first.map((a) => AKSHAR[a].icon);
     expect(new Set(icons).size).toBe(icons.length);
+  });
+  // Intent (variety pack): 2 to 3 picture words per akshar where common words exist, each starting with the akshar.
+  it('every akshar with a first-sound picture has its original word first, and every picture word starts with it', () => {
+    for (const a of AKSHAR_ORDER) {
+      if (!AKSHAR[a].first) { expect(AKSHAR_WORDS[a], a).toBeUndefined(); continue; }
+      expect(AKSHAR_WORDS[a][0], a).toEqual({ word: AKSHAR[a].word, wr: AKSHAR[a].wr, icon: AKSHAR[a].icon });
+      for (const w of AKSHAR_WORDS[a]) { expect(w.word.startsWith(a), `${a} ${w.word}`).toBe(true); expect(w.wr, w.word).toMatch(/^[a-z]+$/); }
+    }
+    const all = Object.values(AKSHAR_WORDS).flat();
+    expect(new Set(all.map((w) => w.icon)).size, 'no two picture words share an emoji').toBe(all.length);
+    expect(Object.values(AKSHAR_WORDS).filter((l) => l.length >= 2).length).toBeGreaterThanOrEqual(25);
   });
   it('every join and आ word is made only of aksharas that exist, and has distinct pictures', () => {
     for (const w of [...JOIN_WORDS, ...MATRA_WORDS]) for (const l of w.letters) expect(AKSHAR_ORDER, w.word).toContain(l);
@@ -139,7 +150,7 @@ describe('pond prompts', () => {
       const p = pondPrompt('first', { akshar, hi: true, rng: lcg(i + 9) });
       if (p.kind === 'catch') continue;
       expect(new Set(p.cards.map((c) => c.icon)).size).toBe(3);
-      expect(p.cards.find((c) => c.id === p.target).icon).toBe(AKSHAR[p.target].icon);
+      expect(AKSHAR_WORDS[p.target].map((w) => w.icon)).toContain(p.cards.find((c) => c.id === p.target).icon);
       expect(AKSHAR[p.target].word.startsWith(p.target)).toBe(true);
     }
   });
@@ -263,7 +274,7 @@ describe('what Mithu says for an akshar', () => {
     const trace = pondPrompt('htrace', { akshar: only(['ङ']), hi: true });
     expect(trace.parts.map((x) => x.text)).toContain('ङ');
     const pa = pondPrompt('htrace', { akshar: only(['प']), hi: true });
-    expect(pa.parts.map((x) => x.text)).toContain('प से पतंग');
+    expect(pa.parts.map((x) => x.text).some((x) => ['प से पतंग', 'प से पेड़', 'प से पत्ता'].includes(x))).toBe(true);
   });
   it('plays a recorded clip for the akshar, with the voice as its fallback', () => {
     const p = pondPrompt('catch', { akshar: only(['क']), hi: true, clips: new Set(['क']) });

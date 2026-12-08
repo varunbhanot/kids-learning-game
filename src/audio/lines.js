@@ -2,8 +2,10 @@
 // tests cannot drift from what the game says. A line is a clip or, past twenty, a clip around a number.
 import { STRINGS } from '../data/strings.js';
 import { EN_WORDS, HI_WORDS, WHOLE_SENTENCE_MAX } from '../data/numbers.js';
-import { FIRST_SOUND_WORDS, BLEND_WORDS, ABC_ORDER } from '../data/phonics.js';
-import { AKSHAR, JOIN_WORDS, MATRA_WORDS, syllables } from '../data/akshar.js';
+import { PICTURE_WORDS, FIRST_SOUND_WORDS, BLEND_WORDS, ABC_ORDER } from '../data/phonics.js';
+import { AKSHAR, AKSHAR_WORDS, JOIN_WORDS, MATRA_WORDS, syllables } from '../data/akshar.js';
+import { PHRASES, GAPPED, feedFrames, sceneLine } from '../data/variety.js';
+import { FEED_SCENES, ADD_SCENES, TAKE_SCENES, TAKERS } from '../data/scenes.js';
 
 // The longest a shipped clip may run: the game stops waiting for one after this, and the maker rejects longer ones.
 export const MAX_CLIP_SECONDS = 20;
@@ -41,12 +43,11 @@ export function resolveClips(text, lang, has) {
 
 // The garden's "s, as in sun" line; the picture word falls back to box where a letter has none (x).
 export const exampleWord = (letter) => FIRST_SOUND_WORDS[letter]?.word ?? 'box';
-export const soundLine = (letter) => `${letter}, ${STRINGS.en.soundJoin} ${exampleWord(letter)}`;
+export const soundLine = (letter, word = exampleWord(letter)) => `${letter}, ${STRINGS.en.soundJoin} ${word}`;
 
-const SINGLE = ['gardenWelcome', 'popAsk', 'ispyAsk', 'blendTail', 'traceAsk', 'tryAgain', 'glow', 'stickerAsk', 'stickerPlaced',
-  'friendSleeping', 'soundJoin', 'pondWelcome', 'catchAsk', 'firstAsk', 'joinAsk', 'joinLetters', 'joinTail', 'matraAsk',
-  'pondTraceAsk', 'fromWord', 'helloLead', 'helloTail', 'sunsetLead', 'sunsetTail'];
-const FARM_SINGLE = ['welcome', 'howMany', 'more', 'fewer', 'ducksNow', 'birdsLeft', 'pattern'];
+const SINGLE = ['gardenWelcome', 'stickerAsk', 'stickerPlaced', 'friendSleeping', 'soundJoin', 'pondWelcome', 'fromWord',
+  'helloLead', 'helloTail', 'sunsetLead', 'sunsetTail'];
+const FARM_SINGLE = ['welcome'];
 
 export function fixedLines() {
   const out = { en: new Set(), hi: new Set() };
@@ -56,32 +57,38 @@ export function fixedLines() {
     const F = T.farm;
     const W = (n) => WORDS[lang][n];
     SINGLE.forEach((k) => add(lang, T[k]));
-    T.cheer.forEach((c) => add(lang, c));
     add(lang, T.hello('')); add(lang, T.sunset(''));
     FARM_SINGLE.forEach((k) => add(lang, F[k]));
-    for (let n = 1; n <= 20; n++) {
-      add(lang, F.feed(W(n), n)); add(lang, F.feedThanks(W(n), n)); add(lang, W(n));
+    // Every phrasing of every question, try-again, glow and cheer; a {x} gap is a number or a shape name.
+    for (const [key, list] of Object.entries(PHRASES[lang])) {
+      for (const text of list) {
+        if (!GAPPED.has(key)) { add(lang, text); continue; }
+        if (key === 'shape') { Object.values(F.shapeNames).forEach((name) => add(lang, text.replace('{x}', name))); continue; }
+        for (let n = 1; n <= 100; n++) {
+          const line = text.replace('{x}', W(n));
+          (splitAtNumber(line, lang) ?? [line]).forEach((p) => add(lang, p));
+        }
+      }
     }
+    for (let n = 1; n <= 100; n++) add(lang, W(n));
+    // Feeding: a lead, the number, the noun and a tail; the sentence is whole because the lead and tail are paired.
+    for (const taker of Object.keys(TAKERS)) feedFrames(lang, taker).forEach(([lead, tail]) => { add(lang, lead); add(lang, tail); });
+    for (const sc of FEED_SCENES) { add(lang, sc[lang].one); add(lang, sc[lang].many); }
     for (let n = 1; n <= 9; n++) {
-      add(lang, F.ducksHere(W(n), n)); add(lang, F.ducksJoin(W(n), n)); add(lang, F.birdsHere(W(n), n)); add(lang, F.birdsGo(W(n), n));
+      ADD_SCENES.forEach((sc) => { add(lang, sceneLine(lang, 'here', sc, n)); add(lang, sceneLine(lang, 'join', sc, n)); });
+      TAKE_SCENES.forEach((sc) => { add(lang, sceneLine(lang, 'here', sc, n)); add(lang, sceneLine(lang, 'go', sc, n)); });
     }
-    for (let n = 1; n <= 100; n++) {
-      const line = F.findNumber(W(n));
-      const pieces = splitAtNumber(line, lang);
-      (pieces ?? [line]).forEach((p) => add(lang, p));
-      add(lang, W(n));
-    }
-    Object.values(F.shapeNames).forEach((s) => add(lang, F.shape(s)));
   }
   // The garden's letters and picture words, spoken by the English voice, in both framings.
   for (const l of ABC_ORDER) {
-    add('en', l); add('en', soundLine(l)); add('en', exampleWord(l));
+    add('en', l);
+    (PICTURE_WORDS[l] ?? [{ word: exampleWord(l) }]).forEach(({ word }) => { add('en', soundLine(l, word)); add('en', word); });
   }
   BLEND_WORDS.forEach((b) => add('en', b.word));
   // Akshar Pond is always Hindi.
   for (const [a, row] of Object.entries(AKSHAR)) {
     add('hi', a);
-    if (row.first) { add('hi', `${a} ${STRINGS.hi.fromWord} ${row.word}`); add('hi', `${STRINGS.hi.fromWord} ${row.word}`); }
+    for (const { word } of AKSHAR_WORDS[a] ?? []) { add('hi', `${a} ${STRINGS.hi.fromWord} ${word}`); add('hi', `${STRINGS.hi.fromWord} ${word}`); }
   }
   for (const w of [...JOIN_WORDS, ...MATRA_WORDS]) {
     add('hi', w.word);
