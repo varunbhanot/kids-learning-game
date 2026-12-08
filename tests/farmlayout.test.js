@@ -95,13 +95,13 @@ describe('Hindi sentences follow the count', () => {
   // Intent (variety pack): a scene's sentence agrees with the noun and the count, in Hindi.
   it('one duck, one bird and one apple use the singular, and two use the plural', () => {
     expect(sceneSay('hi', 'here', SCENES.duck, 1).map((p) => p.text)).toEqual(['एक', 'बत्तख तालाब में तैर रही है।']);
-    expect(sceneSay('hi', 'join', SCENES.duck, 1).map((p) => p.text)).toEqual(['एक', 'और बत्तख आ जाती है।']);
+    expect(sceneSay('hi', 'join', SCENES.duck, 1).map((p) => p.text)).toEqual(['एक', 'और बत्तख आ गई।']);
     expect(sceneSay('hi', 'here', SCENES.bird, 1).map((p) => p.text)).toEqual(['एक', 'चिड़िया बाड़ पर बैठी है।']);
-    expect(sceneSay('hi', 'go', SCENES.bird, 1).map((p) => p.text)).toEqual(['एक', 'चिड़िया उड़ जाती है।']);
+    expect(sceneSay('hi', 'go', SCENES.bird, 1).map((p) => p.text)).toEqual(['एक', 'चिड़िया उड़ गई।']);
     expect(sceneSay('hi', 'here', SCENES.duck, 2).map((p) => p.text)).toEqual(['दो', 'बत्तखें तालाब में तैर रही हैं।']);
-    expect(sceneSay('hi', 'go', SCENES.bird, 2).map((p) => p.text)).toEqual(['दो', 'चिड़ियाँ उड़ जाती हैं।']);
-    expect(sceneSay('hi', 'go', SCENES.star, 3).map((p) => p.text)).toEqual(['तीन', 'तारे उड़ जाते हैं।']);
-    expect(sceneSay('hi', 'join', SCENES.apple, 1).map((p) => p.text)).toEqual(['एक', 'और सेब आ जाता है।']);
+    expect(sceneSay('hi', 'go', SCENES.bird, 2).map((p) => p.text)).toEqual(['दो', 'चिड़ियाँ उड़ गईं।']);
+    expect(sceneSay('hi', 'go', SCENES.star, 3).map((p) => p.text)).toEqual(['तीन', 'तारे उड़ गए।']);
+    expect(sceneSay('hi', 'join', SCENES.apple, 1).map((p) => p.text)).toEqual(['एक', 'और सेब आ गया।']);
     expect(feedSay('hi', { ...SCENES.apple, taker: 'bunny' }, 1, () => 0).map((p) => p.text).slice(1, 3)).toEqual(['एक', 'सेब']);
     expect(feedSay('hi', { ...SCENES.apple, taker: 'bunny' }, 2, () => 0).map((p) => p.text).slice(1, 3)).toEqual(['दो', 'सेब']);
     expect(feedSay('hi', { ...SCENES.carrot, taker: 'bunny' }, 2, () => 0).map((p) => p.text).slice(1, 3)).toEqual(['दो', 'गाजरें']);
