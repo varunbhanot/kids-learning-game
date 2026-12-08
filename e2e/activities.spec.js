@@ -17,7 +17,7 @@ function seedDays(page, steady, days) {
     ? { step: 2, seen: 4, right: 4, missed: 0, box: 1, due: 0, daysRight: days, lastRightDay: 0, confused: {} }
     : { step: 1, seen: 4, right: 4, missed: 0, box: 0, due: 0, daysRight: 0, lastRightDay: null, confused: {} }]));
   const progress = { version: 2, subjects: { phonics: { introduced, items, cycle: [], missStreak: 0, completed: 40, lastId: null } }, stickers: [], sinceSticker: 0 };
-  return page.addInitScript((p) => localStorage.setItem('mithu.progress.v2', JSON.stringify(p)), progress);
+  return page.addInitScript((p) => { if (!localStorage.getItem('mithu.progress.v2')) localStorage.setItem('mithu.progress.v2', JSON.stringify(p)); }, progress);
 }
 
 const goHome = async (page) => {

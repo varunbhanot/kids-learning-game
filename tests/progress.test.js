@@ -64,7 +64,7 @@ describe('wind-down (approved plan: default 15 minutes, off setting, after the r
 });
 
 // Source: KILG-40 Part 1: saved progress moves from version 1 to 2 on first load without loss.
-// The fixture is a real save: today's version 1 engine played 140 sound, 70 akshar and farm prompts.
+// The fixture is simulated play: the unmodified version 1 engine answered 140 sound, 70 akshar and some farm prompts, and its save was stored as is.
 describe('moving a version 1 save to version 2', () => {
   const v1 = JSON.parse(readFileSync(new URL('./fixtures/simulated-v1-save.json', import.meta.url), 'utf8'));
   const day = 20_000;

@@ -20,7 +20,8 @@ const CURRENT_WINDOW = 5;
 const STEADY_NEEDED = 4;
 const MIXED_UP_FROM_BOX = 3; // a mix-up is offered as a distractor from the asked-in-a-week box on
 
-// Whole local calendar days since 1970; Date's time zone and clock changes cannot make a day repeat or skip.
+// Whole local calendar days since 1970. A time-zone or daylight-saving shift cannot repeat or skip a day number;
+// a tablet clock set back or forward can, and items then simply come due earlier or later.
 export function dayNumber(date = new Date()) {
   return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
 }

@@ -173,13 +173,14 @@ describe('what gets asked (approved plan: due first, capped, known only when not
   });
 
   it('asks a known item that is not due at most once in a session, and never stalls once none are left', () => {
-    beginSession();
-    const s = make();
-    for (const id of s.introduced) Object.assign(s.items[id], { step: STEADY, box: BOX_KNOWN, due: 600 });
-    const picks = asked(s, 3, 500, lcg(5));
-    expect(new Set(picks).size).toBe(3);
-    const more = asked(s, 20, 500, lcg(6));
-    expect(more.every((id) => s.introduced.includes(id))).toBe(true);
+    for (let seed = 1; seed <= 20; seed++) {
+      beginSession();
+      const s = make();
+      for (const id of s.introduced) Object.assign(s.items[id], { step: STEADY, box: BOX_KNOWN, due: 600 });
+      expect(new Set(asked(s, 3, 500, lcg(1_000_003 * seed))).size).toBe(3);
+      const more = asked(s, 20, 500, lcg(1_000_003 * seed + 1));
+      expect(more.every((id) => s.introduced.includes(id))).toBe(true);
+    }
   });
 
   it('asks items due today before items that are not due', () => {
@@ -214,14 +215,14 @@ describe('what gets asked (approved plan: due first, capped, known only when not
     expect(new Set([...day1, ...day2]).size).toBeGreaterThan(MAX_DUE_PER_SESSION);
   });
 
-  it('a wake-up starts a new session', () => {
+  it('a new session lifts the cap on due items', () => {
     beginSession();
     const s = manyDue(25, 500);
     const first = new Set(asked(s, 300, 500, lcg(3)));
     beginSession();
-    const second = new Set(asked(s, 300, 500, lcg(8)));
-    expect(first.size + second.size).toBeGreaterThan(MAX_DUE_PER_SESSION);
-    expect(new Set([...first, ...second]).size).toBeGreaterThan(MAX_DUE_PER_SESSION);
+    const second = asked(s, 300, 500, lcg(8));
+    expect(first.size).toBe(MAX_DUE_PER_SESSION);
+    expect(second.some((id) => !first.has(id))).toBe(true);
   });
 
   // Source: review of KILG-41: after two misses the easy prompt draws from every steady item, as before, not only the highest box.
