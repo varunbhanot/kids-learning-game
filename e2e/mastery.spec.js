@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { test, expect } from './base.js';
-import { state, openGame, enterActivity, playOnePrompt, openParentCorner } from './helpers.js';
+import { state, openGame, enterActivity, playOnePrompt, openParentCorner, waitPrompt, tapCard } from './helpers.js';
 
 // Source: KILG-40 Part 1 (mastery-spacing): known means right on several days; the grown-up corner
 // shows it; a version 1 save is moved over without loss. Days move with the browser's clock.
@@ -87,4 +87,50 @@ test('a version 1 save is moved over with her stickers, and only a grown-up sees
   }
   const learning = (await page.locator('[data-testid="know-Sound Garden"]').innerText()).replace(/\s+/g, ' ').match(/Learning: (.*?) Next up:/)[1];
   expect(learning.replace('sounds: ', '').split(' ')).toContain(v1.subjects.phonics.introduced[0]);
+});
+
+// Source: KILG-48 review of KILG-40 Part 1: the path from a real wrong tap to "Often mixed up" is shown in the built app.
+test('a card tapped by mistake more than once shows under Often mixed up, for a grown-up only', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.clock.setFixedTime(day(0));
+  await openGame(page);
+  await enterActivity(page, 'pop');
+  const pairCounts = () => page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('mithu.progress.v2'));
+    const items = p?.subjects.phonics.items ?? {};
+    const pairs = {};
+    for (const [id, it] of Object.entries(items)) for (const [other, n] of Object.entries(it.confused ?? {})) {
+      const k = [id, other].sort().join(' and ');
+      pairs[k] = (pairs[k] ?? 0) + n;
+    }
+    return pairs;
+  });
+  const mixedPair = async () => Object.entries(await pairCounts()).find(([, n]) => n >= 2)?.[0];
+
+  for (let i = 0; i < 40 && !(await mixedPair()); i++) {
+    await waitPrompt(page);
+    const s = await state(page);
+    const before = s.stickers;
+    // the same wrong card every time for one target, so a pair repeats
+    await tapCard(page, [...s.options].filter((o) => o !== s.target).sort()[0]);
+    await waitPrompt(page);
+    await playOnePrompt(page);
+    if ((await state(page)).sinceSticker === 0) {
+      await page.locator('#sticker button').first().click();
+      await expect.poll(async () => (await state(page)).stickers, { timeout: 15_000 }).toBeGreaterThan(before);
+    }
+  }
+  const pair = await mixedPair();
+  expect(pair).toBeTruthy();
+
+  expect(await page.locator('body').innerText()).not.toMatch(/Often mixed up/);
+  await page.evaluate(() => window.__mithu.state());
+  await page.reload();
+  await expect.poll(async () => (await state(page)).screen).toBe('island');
+  await openParentCorner(page);
+  const garden = page.locator('[data-testid="know-Sound Garden"]');
+  const text = (await garden.innerText()).replace(/\s+/g, ' ');
+  expect(text).not.toContain('Often mixed up: nothing yet');
+  expect(text.match(/Often mixed up: (.*)$/)[1]).toContain(pair);
+  if (process.env.SHOT) await garden.screenshot({ path: process.env.SHOT });
 });
