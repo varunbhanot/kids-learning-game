@@ -36,7 +36,8 @@ An item counts as **known** only after first-try right answers on 4 different da
 she gets it (two in a row), the next day, 3 days later, a week later. Each right answer on or after the day an item
 is due moves it up one box; a miss moves it down one, never below "got it today". Known items return every 3 to 4
 weeks. Practice asks what is due today first (at most 20 different items a session), then what she is still
-learning, and a known item that is not due at most once a session. Harder games (Blend train, joining letters, आ
+learning (new, getting it and got it today); an item in the 3-day, week or known box that is not due comes at most
+once a session, and only when nothing else is left. Harder games (Blend train, joining letters, आ
 words) open when enough items have been right on two different days. Days come from the tablet's own date. Progress is
 saved as version 2 (`mithu.progress.v2`); a version 1 save moves over on first load (steady becomes "asked next day"
 and due today, getting it and meeting become new), the old entry stays in place, and stickers carry over. The

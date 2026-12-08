@@ -226,7 +226,7 @@ describe('what gets asked (approved plan: due first, capped, known only when not
   });
 
   // Source: review of KILG-41: after two misses the easy prompt draws from every steady item, as before, not only the highest box.
-  it('after two misses the easy prompt draws from all steady items, and a known item already asked this session is left out', () => {
+  it('after two misses the easy prompt draws from all steady items, and a known or 3-day item already asked this session is left out', () => {
     beginSession();
     const s = make();
     Object.assign(s.items.s, { step: STEADY, box: BOX_KNOWN, due: 900 });
@@ -235,12 +235,13 @@ describe('what gets asked (approved plan: due first, capped, known only when not
     s.missStreak = 2;
     const fromFreshSession = Array.from({ length: 60 }, (_, i) => { beginSession(); s.lastId = null; return pickNext(s, lcg(1_000_003 * (i + 1)), 500).id; });
     expect(new Set(fromFreshSession)).toEqual(new Set(['s', 'a', 't']));
-    // once s (known, not due) has been asked in this session it waits while a and t are available
+    // once s (known) and t (3-day box), both not due, have each been asked this session, only a is left to ask
     beginSession();
-    for (let i = 0; i < 200 && s.lastId !== 's'; i++) { s.lastId = null; s.lastId = pickNext(s, lcg(1_000_003 * (i + 7)), 500).id; }
-    expect(s.lastId).toBe('s');
+    const asked = new Set();
+    for (let i = 0; i < 400 && !(asked.has('s') && asked.has('t')); i++) { s.lastId = null; asked.add(pickNext(s, lcg(1_000_003 * (i + 7)), 500).id); }
+    expect(asked.has('s') && asked.has('t')).toBe(true);
     const later = Array.from({ length: 60 }, (_, i) => { s.lastId = null; return pickNext(s, lcg(1_000_003 * (i + 100)), 500).id; });
-    expect(new Set(later)).toEqual(new Set(['a', 't']));
+    expect(new Set(later)).toEqual(new Set(['a']));
   });
 
   // Source: review of KILG-41: only cards that are items of the subject count as mix-ups.

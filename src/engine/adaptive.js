@@ -36,7 +36,7 @@ const sessions = new WeakMap();
 function sessionOf(subject, day) {
   let s = sessions.get(subject);
   if (!s || s.epoch !== sessionEpoch || s.day !== day) {
-    s = { epoch: sessionEpoch, day, dueAsked: new Set(), knownAsked: new Set() };
+    s = { epoch: sessionEpoch, day, dueAsked: new Set(), waitingAsked: new Set() };
     sessions.set(subject, s);
   }
   return s;
@@ -92,7 +92,7 @@ function pickFrom(ids, subject, rng) {
 }
 
 // Items in box 2 and later (asked in 3 days, in a week, known) wait for their day: when not due they come at
-// most once a session and only when nothing else is left (captain's choice on the review of this change).
+// most once a session and only when nothing else is left: a right answer off their day moves nothing, while a slip would drop a box.
 const waitsForDay = (item) => boxOf(item) >= 2;
 
 // Familiar items in the order they are worth asking: due today (at most 20 distinct a session, the rest
@@ -104,25 +104,25 @@ function familiarPool(subject, day) {
   if (due.length) return due;
   const learning = familiar.filter((id) => !waitsForDay(subject.items[id]) && !isDue(subject.items[id], day));
   if (learning.length) return learning;
-  return familiar.filter((id) => waitsForDay(subject.items[id]) && !isDue(subject.items[id], day) && !ses.knownAsked.has(id));
+  return familiar.filter((id) => waitsForDay(subject.items[id]) && !isDue(subject.items[id], day) && !ses.waitingAsked.has(id));
 }
 
 function remember(subject, id, day) {
   const item = subject.items[id];
   const ses = sessionOf(subject, day);
   if (isDue(item, day)) ses.dueAsked.add(id);
-  else if (waitsForDay(item)) ses.knownAsked.add(id);
+  else if (waitsForDay(item)) ses.waitingAsked.add(id);
 }
 
 // Returns { id, easy }. After two misses in a row the next prompt is an easy one:
-// one of her steadiest items, leaving out waiting items (box 2 on) already asked this session while others remain.
+// one of her steadiest items, leaving out items from box 2 on that are not due and were already asked this session, while others remain.
 export function pickNext(subject, rng = Math.random, day = dayNumber()) {
   const ids = subject.introduced;
   if (subject.missStreak >= 2) {
     const best = Math.max(...ids.map((id) => stepOf(subject, id)));
     const steadiest = ids.filter((id) => stepOf(subject, id) === best);
     const ses = sessionOf(subject, day);
-    const fresh = steadiest.filter((id) => !(waitsForDay(subject.items[id]) && !isDue(subject.items[id], day) && ses.knownAsked.has(id)));
+    const fresh = steadiest.filter((id) => !(waitsForDay(subject.items[id]) && !isDue(subject.items[id], day) && ses.waitingAsked.has(id)));
     const id = pickFrom(fresh.length ? fresh : steadiest, subject, rng);
     remember(subject, id, day);
     return { id, easy: true };
