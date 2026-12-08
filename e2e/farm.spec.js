@@ -224,17 +224,18 @@ for (const size of [{ width: 740, height: 300 }, { width: 667, height: 300 }]) {
   });
 }
 
-// Intent: approved scope - the short-screen farm menu rule leaves the island and Sound Garden buttons as they were.
-test('island and Sound Garden picks stay 112 px wide on a short phone, even after a visit to the farm', async ({ page }) => {
+// Intent: approved plan kilg-plan-soft-look-and-stickers, Part 1 - on a screen 400 px tall or less the island's play-spot row
+// is one row of 72 px buttons; the farm menu rule leaves the Sound Garden buttons at their soft-look width (140 px).
+test('on a short phone the island picks are 72 px wide and the Sound Garden picks stay 140 px, even after a visit to the farm', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await openGame(page);
   const widths = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].map((b) => Math.round(b.getBoundingClientRect().width)), sel);
-  expect(await widths('#spots button')).toEqual([112, 112, 112]);
+  expect(await widths('#spots button')).toEqual([72, 72, 72]);
   await enterFarm(page);
   await page.click('#home');
   await page.click('#spot-garden');
   await expect.poll(async () => (await state(page)).screen).toBe('garden');
-  expect(await widths('#menu button')).toEqual([112, 112, 112, 112]);
+  expect(await widths('#menu button')).toEqual([140, 140, 140, 140]);
 });
 
 // Intent: review finding - birds that fly away must not be removed from the next prompt.

@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { buildUnicorn } from './unicorn.js';
-import { cardTexture, emojiTexture } from './textures.js';
+import { cardTexture, emojiTexture, stickerTexture } from './textures.js';
 import { cardPx as choiceCardPx } from './layout.js';
+import { toon, outlined, cushion, softTree, softFlower, softBarn, dotTexture } from './soft.js';
+import { LOOK } from '../look.js';
 
+const cutout = LOOK.sticker_look === 'cutout';
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.9, ...extra });
 const reduceMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -33,10 +36,10 @@ export function createWorld(canvas) {
   sea.rotation.x = -Math.PI / 2;
   sea.position.y = -0.6;
   scene.add(sea);
-  const island = new THREE.Mesh(new THREE.CylinderGeometry(10.5, 12.5, 1.6, 14), mat('#ffe9b8'));
+  const island = new THREE.Mesh(cushion(10.6, 12.2, 1.6, 0.55), toon('#ffe9b8'));
   island.position.y = -0.8;
   scene.add(island);
-  const grass = new THREE.Mesh(new THREE.CylinderGeometry(9.6, 10.2, 0.4, 14), mat('#b9f0b0'));
+  const grass = outlined(new THREE.Mesh(cushion(9.7, 10.1, 0.5, 0.24), toon('#b9f0b0')), 0.05);
   grass.position.y = 0;
   scene.add(grass);
 
@@ -46,17 +49,12 @@ export function createWorld(canvas) {
 
   // Rainbow arch and cotton-candy trees
   ['#ff8fb1', '#ffb86b', '#fff08a', '#9be8a0', '#8fd3ff', '#c4a3ff'].forEach((c, i) => {
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(7 - i * 0.35, 0.18, 6, 24, Math.PI), mat(c, { flatShading: false }));
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(7 - i * 0.35, 0.18, 10, 64, Math.PI), toon(c));
     arch.position.set(0, 0, -7.5);
     scene.add(arch);
   });
   const tree = (x, z, color) => {
-    const t = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 1.2, 5), mat('#c79a7a'));
-    trunk.position.y = 0.6;
-    const top = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 0), mat(color));
-    top.position.y = 1.7;
-    t.add(trunk, top);
+    const t = softTree(color);
     t.position.set(x, 0.2, z);
     scene.add(t);
   };
@@ -65,12 +63,12 @@ export function createWorld(canvas) {
 
   // Nest
   const nest = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.4, 6, 14), mat('#d9a679'));
+  const ring = outlined(new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.4, 14, 40), toon('#d9a679')), 0.04);
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.4;
   nest.add(ring);
   for (const [x, z, c] of [[-0.4, 0, '#ffd1e8'], [0.4, 0.2, '#d1e8ff'], [0, -0.4, '#e8d1ff']]) {
-    const egg = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), mat(c));
+    const egg = outlined(new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 14), toon(c)), 0.03);
     egg.scale.y = 1.3;
     egg.position.set(x, 0.6, z);
     nest.add(egg);
@@ -88,17 +86,12 @@ export function createWorld(canvas) {
   };
   const garden = new THREE.Group();
   garden.position.copy(SPOTS.garden.pos);
-  const bed = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.2, 0.3, 12), mat('#c9f5c0'));
+  const bed = new THREE.Mesh(cushion(3, 3.2, 0.3, 0.14), toon('#c9f5c0'));
   bed.position.y = 0.25;
   garden.add(bed);
   ['#ff8fb1', '#fff08a', '#c4a3ff', '#8fd3ff', '#ffb86b', '#ff8fb1', '#9be8a0'].forEach((c, i) => {
     const a = (i / 7) * Math.PI * 2;
-    const f = new THREE.Group();
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 5), mat('#5bbf6a'));
-    stem.position.y = 0.5;
-    const bloom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 0), mat(c));
-    bloom.position.y = 1.1;
-    f.add(stem, bloom);
+    const f = softFlower(c);
     f.position.set(Math.cos(a) * 2.2, 0.3, Math.sin(a) * 2.2);
     garden.add(f);
   });
@@ -113,11 +106,11 @@ export function createWorld(canvas) {
   };
   const pond = new THREE.Group();
   pond.position.copy(SPOTS.pond.pos);
-  const water = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 0.2, 16), mat('#7fd8ff', { flatShading: false }));
+  const water = outlined(new THREE.Mesh(cushion(2.8, 2.9, 0.22, 0.1), toon('#7fd8ff')), 0.04);
   water.position.y = 0.3;
   pond.add(water);
   for (const [x, z] of [[-1, 0.5], [0.8, -0.7], [1.2, 0.9]]) {
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 10), mat('#7fe0a0'));
+    const pad = outlined(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 40, 1, false, 0.3, Math.PI * 1.8), toon('#7fe0a0')), 0.025);
     pad.position.set(x, 0.45, z);
     pond.add(pad);
   }
@@ -127,12 +120,9 @@ export function createWorld(canvas) {
 
   const farm = new THREE.Group();
   farm.position.copy(SPOTS.farm.pos);
-  const barn = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.6, 1.8), mat('#ffb3c6'));
+  const barn = softBarn();
   barn.position.set(-1.3, 1, -0.4);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.9, 1.0, 4), mat('#c4a3ff'));
-  roof.position.set(-1.3, 2.3, -0.4);
-  roof.rotation.y = Math.PI / 4;
-  farm.add(barn, roof);
+  farm.add(barn);
   const farmFriend = new THREE.Group();
   farmFriend.position.x = 1.4;
   farm.add(farmFriend);
@@ -155,7 +145,8 @@ export function createWorld(canvas) {
   const pts = [];
   for (let i = 0; i < 90; i++) pts.push((Math.random() - 0.5) * 24, 1 + Math.random() * 7, (Math.random() - 0.5) * 20);
   sparkleGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  const sparkles = new THREE.Points(sparkleGeo, new THREE.PointsMaterial({ color: '#fff7b0', size: 0.18, transparent: true, opacity: 0.8 }));
+  const dot = dotTexture();
+  const sparkles = new THREE.Points(sparkleGeo, new THREE.PointsMaterial({ color: '#fff7b0', size: 0.32, transparent: true, opacity: 0.8, map: dot, depthWrite: false }));
   scene.add(sparkles);
 
   // Night sky stars, hidden until sunset
@@ -163,9 +154,9 @@ export function createWorld(canvas) {
   const sp = [];
   for (let i = 0; i < 120; i++) sp.push((Math.random() - 0.5) * 70, 10 + Math.random() * 18, -10 - Math.random() * 25);
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 0.3, transparent: true, opacity: 0 }));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 0.5, transparent: true, opacity: 0, map: dot, depthWrite: false }));
   scene.add(stars);
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 10), new THREE.MeshBasicMaterial({ color: '#fffbe0', transparent: true, opacity: 0 }));
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(1.4, 40, 30), new THREE.MeshBasicMaterial({ color: '#fffbe0', transparent: true, opacity: 0 }));
   moon.position.set(-8, 11, -20);
   scene.add(moon);
 
@@ -309,7 +300,7 @@ export function createWorld(canvas) {
     const slot = index % SLOTS;
     const old = slotSprites.get(slot);
     if (old) { stickerGroup.remove(old); old.material.dispose(); }
-    if (!stickerMaps.has(emoji)) stickerMaps.set(emoji, emojiTexture(emoji, 128));
+    if (!stickerMaps.has(emoji)) stickerMaps.set(emoji, cutout ? stickerTexture(emoji, 160) : emojiTexture(emoji, 128));
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: stickerMaps.get(emoji), transparent: true }));
     const ringIndex = slot % 24;
     const ringNo = Math.floor(slot / 24);
@@ -317,11 +308,12 @@ export function createWorld(canvas) {
     const r = 8.9 + (ringNo % 2) * 0.5;
     s.position.set(Math.cos(a) * r, 0.9, Math.sin(a) * r * 0.9);
     s.scale.set(0.9, 0.9, 1);
+    s.userData.k = cutout ? 1.15 : 0.9;
     s.userData.bob = Math.random() * 6;
     stickerGroup.add(s);
     slotSprites.set(slot, s);
     s.scale.setScalar(0.01);
-    tween(0.8, (k) => s.scale.setScalar(0.9 * ease(k)));
+    tween(0.8, (k) => s.scale.setScalar(s.userData.k * ease(k)));
   }
 
   function clearStickers() {
@@ -420,6 +412,7 @@ export function createWorld(canvas) {
   return {
     flyTo, showCards, addCards, moveCard, flyAway,
     clearStage, wiggle, bloom, glow, addSticker, clearStickers, setNight, setTalking, cheer, pick,
+    info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     cardScreen, cardIds, cardReady, get stickerCount() { return stickerGroup.children.length; },
   };
 }

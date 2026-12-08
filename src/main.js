@@ -3,6 +3,8 @@ import '@fontsource/andika/latin-700.css';
 import '@fontsource/noto-sans-devanagari/devanagari-400.css';
 import '@fontsource/noto-sans-devanagari/devanagari-700.css';
 import './style.css';
+import './look.js';
+import { applySpotRow } from './ui/spotrow.js';
 import { createWorld } from './world/world.js';
 import { JOLLY_ORDER, ABC_ORDER, FIRST_SOUND_WORDS, BLEND_WORDS } from './data/phonics.js';
 import { t, STICKERS } from './data/strings.js';
@@ -82,7 +84,7 @@ function leave() {
   hide('menu', 'trace', 'sticker', 'say', 'back', 'home', 'spots', 'wordbar');
 }
 
-const pick = (label, icon, id, cls = '') => `<button class="pick ${cls}" id="${id}" aria-label="${label}"><span class="icon">${icon}</span><span>${label}</span></button>`;
+const pick = (label, icon, id, cls = '') => `<button class="pick ${cls}" id="${id}" aria-label="${label}"><span class="icon">${icon}</span><span class="lb">${label}</span></button>`;
 
 function showIsland() {
   leave();
@@ -93,8 +95,12 @@ function showIsland() {
   $('spot-garden').onclick = () => goSpot('garden');
   $('spot-pond').onclick = () => goSpot('pond');
   $('spot-farm').onclick = () => goSpot('farm');
+  layoutSpots();
   show('spots');
 }
+
+const layoutSpots = () => applySpotRow($('spots'), $('spots').children.length, innerWidth, innerHeight);
+addEventListener('resize', layoutSpots);
 
 function goSpot(name) {
   if (wind.asleep) return showSleep();
@@ -357,7 +363,7 @@ function onCard(cardId) {
 
 async function chooseSticker(id) {
   const options = [...STICKERS].sort(() => Math.random() - 0.5).slice(0, 3);
-  $('sticker').innerHTML = `<div class="stickers" data-testid="stickers">${options.map((s) => `<button class="pick" data-sticker="${s}" aria-label="Sticker ${s}"><span class="icon">${s}</span></button>`).join('')}</div>`;
+  $('sticker').innerHTML = `<div class="stickers" data-testid="stickers">${options.map((s) => `<button class="pick" data-sticker="${s}" aria-label="Sticker ${s}"><span class="icon"><span class="em">${s}</span></span></button>`).join('')}</div>`;
   show('sticker');
   const done = new Promise((resolve) => {
     $('sticker').querySelectorAll('button').forEach((b) => { b.onclick = () => resolve(b.dataset.sticker); });
@@ -446,6 +452,8 @@ if (new URLSearchParams(location.search).has('hooks')) {
     spoken: () => spoken().slice(),
     playedClips: () => playedClips().slice(),
     stickerSprites: () => world.stickerCount,
+    info: () => world.info(),
+    layoutSpots,
     settings: () => ({ ...settings }),
     traceTarget: () => current?.target ?? null,
     traceBox: () => (traceHandle ? { rect: traceHandle.canvas.getBoundingClientRect().toJSON(), pad: traceHandle.pad, span: traceHandle.span, size: traceHandle.size } : null),
