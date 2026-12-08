@@ -1,3 +1,4 @@
+import { PHRASES } from '../src/data/variety.js';
 import { test, expect } from './base.js';
 import { state, openGame, enterActivity, openParentCorner, waitPrompt, drawLetter, pickSticker } from './helpers.js';
 
@@ -78,7 +79,7 @@ test('an online-only Hindi voice is never used and Mithu speaks English instead'
   await enterActivity(page, 'pop');
   const said = await page.evaluate(() => window.__mithu.spoken());
   expect(said.some((x) => /[ऀ-ॿ]/.test(x))).toBe(false);
-  expect(said).toContain('Which flower says');
+  expect(PHRASES.en.popAsk.some((x) => said.includes(x))).toBe(true);
   expect(await page.evaluate(() => window.__voicesUsed)).not.toContain('Online Hindi');
 });
 

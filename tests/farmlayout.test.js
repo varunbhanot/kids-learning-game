@@ -3,6 +3,8 @@ import { buildFarmPrompt, feedLayout } from '../src/activities/farm.js';
 import { farmOrder, FARM_KINDS } from '../src/engine/numeracy.js';
 import { rowRects, MIN_TAP } from '../src/world/layout.js';
 import { STRINGS } from '../src/data/strings.js';
+import { SCENES } from '../src/data/scenes.js';
+import { sceneSay, feedSay } from '../src/data/variety.js';
 
 // Intent: approved plan - "a tablet or phone" and "tap targets are at least 72 CSS pixels":
 // nothing in a farm prompt may leave the screen, cover a button, overlap another thing, or be too small to tap.
@@ -90,16 +92,24 @@ describe('farm layouts fit any tablet or phone', () => {
 });
 
 describe('Hindi sentences follow the count', () => {
-  const hi = STRINGS.hi.farm;
-  it('one duck, one bird and one banana use the singular, and two use the plural', () => {
-    expect(hi.ducksHere('एक', 1)).toBe('तालाब में एक बत्तख तैर रही है।');
-    expect(hi.ducksJoin('एक', 1)).toBe('एक और बत्तख खेलने आती है।');
-    expect(hi.birdsHere('एक', 1)).toBe('बाड़ पर एक चिड़िया बैठी है।');
-    expect(hi.birdsGo('एक', 1)).toBe('एक चिड़िया उड़ जाती है।');
-    expect(hi.feed('एक', 1)).toContain('एक केला दो');
-    expect(hi.feedThanks('एक', 1)).toBe('एक केला। वाह, धन्यवाद!');
-    expect(hi.ducksHere('दो', 2)).toBe('तालाब में दो बत्तखें तैर रही हैं।');
-    expect(hi.birdsGo('दो', 2)).toBe('दो चिड़ियाँ उड़ जाती हैं।');
-    expect(hi.feed('दो', 2)).toContain('दो केले दो');
+  // Intent (variety pack): a scene's sentence agrees with the noun and the count, in Hindi.
+  it('one duck, one bird and one apple use the singular, and two use the plural', () => {
+    expect(sceneSay('hi', 'here', SCENES.duck, 1).map((p) => p.text)).toEqual(['एक', 'बत्तख तालाब में तैर रही है।']);
+    expect(sceneSay('hi', 'join', SCENES.duck, 1).map((p) => p.text)).toEqual(['एक', 'और बत्तख आ गई।']);
+    expect(sceneSay('hi', 'here', SCENES.bird, 1).map((p) => p.text)).toEqual(['एक', 'चिड़िया बाड़ पर बैठी है।']);
+    expect(sceneSay('hi', 'go', SCENES.bird, 1).map((p) => p.text)).toEqual(['एक', 'चिड़िया उड़ गई।']);
+    expect(sceneSay('hi', 'here', SCENES.duck, 2).map((p) => p.text)).toEqual(['दो', 'बत्तखें तालाब में तैर रही हैं।']);
+    expect(sceneSay('hi', 'go', SCENES.bird, 2).map((p) => p.text)).toEqual(['दो', 'चिड़ियाँ उड़ गईं।']);
+    expect(sceneSay('hi', 'go', SCENES.star, 3).map((p) => p.text)).toEqual(['तीन', 'तारे उड़ गए।']);
+    expect(sceneSay('hi', 'join', SCENES.apple, 1).map((p) => p.text)).toEqual(['एक', 'और सेब आ गया।']);
+    expect(feedSay('hi', { ...SCENES.apple, taker: 'bunny' }, 1, () => 0).map((p) => p.text).slice(1, 3)).toEqual(['एक', 'सेब']);
+    expect(feedSay('hi', { ...SCENES.apple, taker: 'bunny' }, 2, () => 0).map((p) => p.text).slice(1, 3)).toEqual(['दो', 'सेब']);
+    expect(feedSay('hi', { ...SCENES.carrot, taker: 'bunny' }, 2, () => 0).map((p) => p.text).slice(1, 3)).toEqual(['दो', 'गाजरें']);
+  });
+  it('English follows the count too', () => {
+    expect(sceneSay('en', 'here', SCENES.star, 1).map((p) => p.text)).toEqual(['one', 'star is twinkling in the sky.']);
+    expect(sceneSay('en', 'join', SCENES.star, 2).map((p) => p.text)).toEqual(['two', 'more stars appear.']);
+    expect(sceneSay('en', 'go', SCENES.bird, 1).map((p) => p.text)).toEqual(['one', 'bird flies away.']);
+    expect(sceneSay('en', 'go', SCENES.bird, 4).map((p) => p.text)).toEqual(['four', 'birds fly away.']);
   });
 });

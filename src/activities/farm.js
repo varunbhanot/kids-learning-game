@@ -3,6 +3,8 @@
 import { pickNext } from '../engine/adaptive.js';
 import { createRound } from '../engine/round.js';
 import { numberWord } from '../data/numbers.js';
+import { phrase, feedSay, thanksSay, sceneSay, pickScene } from '../data/variety.js';
+import { FEED_SCENES, ADD_SCENES, TAKE_SCENES, THINGS, TAKERS } from '../data/scenes.js';
 import { topZone, TOP_BUTTONS, BOTTOM_MARGIN, MIN_TAP } from '../world/layout.js';
 import {
   numberChoices, comparePrompt, addPrompt, takePrompt, patternPrompt, shapePrompt, MAX_GROUP,
@@ -18,8 +20,6 @@ export const FARM_MENU = [
   { kind: 'shape', label: 'Shapes', icon: '🔷' },
 ];
 const PETALS = ['#ffb3d9', '#c9b3ff', '#b3e6ff', '#ffe0a8', '#b9f0b0'];
-const FARM_ICONS = ['🍎', '🥕', '🥚', '🍓', '🌽', '🍋'];
-const pickOne = (list, rng) => list[Math.floor(rng() * list.length)];
 const part = (text, lang) => ({ text, lang });
 
 // The next item to practise that the parent's number range still allows.
@@ -121,11 +121,13 @@ const builders = {
     const at = place(c.w, c.h);
     const lay = feedLayoutOrBest(n, c.w, c.h);
     const spot = ({ x, y, size }) => at(x, y, size);
+    const scene = pickScene('feed', FEED_SCENES, c.vrng);
+    // The one who is given the things keeps the card id `bunny`, whoever it is, so a tap is judged the same.
     const cards = [
-      { id: 'bunny', icon: '🐰', bare: true, at: spot(lay.bunny) },
-      ...lay.tray.map((t, i) => ({ id: `b${i}`, icon: '🍌', bare: true, at: spot(t) })),
+      { id: 'bunny', icon: TAKERS[scene.taker].icon, bare: true, at: spot(lay.bunny) },
+      ...lay.tray.map((t, i) => ({ id: `b${i}`, icon: scene.icon, bare: true, at: spot(t) })),
     ];
-    const ask = [part(c.T.farm.feed(words(n, c.lang), n), c.lang)];
+    const ask = feedSay(c.lang, scene, n, c.vrng);
     const given = [];
     let misses = 0;
     return {
@@ -134,13 +136,13 @@ const builders = {
       tap(id, api) {
         if (id === 'bunny') {
           if (given.length === n) {
-            return api.succeed(misses, [part(c.T.farm.feedThanks(words(n, c.lang), n), c.lang)]);
+            return api.succeed(misses, thanksSay(c.lang, scene, n, c.vrng));
           }
           misses += 1;
           api.world.wiggle('bunny');
           given.splice(0).forEach((b) => api.world.moveCard(b, spot(lay.tray[Number(b.slice(1))])));
           if (misses >= 2) for (let i = 0; i < n; i++) api.world.glow(`b${i}`);
-          return api.say([part(c.T.tryAgain, c.lang), ...ask]);
+          return api.say([part(phrase(c.lang, 'tryAgain', c.vrng), c.lang), ...ask]);
         }
         if (id.startsWith('b') && !given.includes(id)) {
           given.push(id);
@@ -156,27 +158,28 @@ const builders = {
     const n = pickTarget(sub, c.rng, (x) => x <= c.cap);
     const ids = numberChoices(n, 3, 1, Math.min(c.cap, Math.max(n + 2, 9)), c.rng);
     const withGroup = n <= MAX_GROUP;
-    const ask = [part(withGroup ? c.T.farm.howMany : c.T.farm.findNumber(words(n, c.lang)), c.lang)];
-    const cards = [...(withGroup ? group(n, pickOne(FARM_ICONS, c.rng), c, { cx: c.w / 2, maxW: c.w * 0.9 }) : []), ...numeralCards(ids)];
+    const ask = [part(withGroup ? phrase(c.lang, 'howMany', c.vrng) : phrase(c.lang, 'findNumber', c.vrng, words(n, c.lang)), c.lang)];
+    const cards = [...(withGroup ? group(n, pickScene('count', THINGS, c.vrng).icon, c, { cx: c.w / 2, maxW: c.w * 0.9 }) : []), ...numeralCards(ids)];
     return roundSpec(n, String(n), cards, ids.map(String), ask);
   },
 
   compare(sub, c) {
     const larger = pickTarget(sub, c.rng);
     const q = comparePrompt(larger, c.rng);
-    const icon = pickOne(FARM_ICONS, c.rng);
+    const icon = pickScene('compare', THINGS, c.vrng).icon;
     const cards = ['left', 'right'].map((side, i) => ({ id: side, icon, count: q.counts[side], petal: PETALS[i * 2] }));
-    const ask = [part(q.ask === 'more' ? c.T.farm.more : c.T.farm.fewer, c.lang)];
+    const ask = [part(phrase(c.lang, q.ask === 'more' ? 'more' : 'fewer', c.vrng), c.lang)];
     return roundSpec(larger, q.target, cards, ['left', 'right'], ask);
   },
 
   add(sub, c) {
     const key = pickTarget(sub, c.rng);
     const q = addPrompt(key, c.rng);
-    const left = group(q.a, '🦆', c, { cx: c.w * 0.27, maxW: c.w * 0.44, idPrefix: 'd' });
-    const right = group(q.b, '🦆', c, { cx: c.w * 0.73, maxW: c.w * 0.44, idPrefix: 'e' });
-    const here = [part(c.T.farm.ducksHere(words(q.a, c.lang), q.a), c.lang)];
-    const join = [part(c.T.farm.ducksJoin(words(q.b, c.lang), q.b), c.lang), part(c.T.farm.ducksNow, c.lang)];
+    const scene = pickScene('add', ADD_SCENES, c.vrng);
+    const left = group(q.a, scene.icon, c, { cx: c.w * 0.27, maxW: c.w * 0.44, idPrefix: 'd' });
+    const right = group(q.b, scene.icon, c, { cx: c.w * 0.73, maxW: c.w * 0.44, idPrefix: 'e' });
+    const here = sceneSay(c.lang, 'here', scene, q.a);
+    const join = [...sceneSay(c.lang, 'join', scene, q.b), part(phrase(c.lang, 'nowAdd', c.vrng), c.lang)];
     return roundSpec(key, String(q.answer), [...left, ...numeralCards(q.choices)], q.choices.map(String), [...here, ...join], [
       { say: here }, { add: right }, { say: join },
     ]);
@@ -185,10 +188,11 @@ const builders = {
   take(sub, c) {
     const key = pickTarget(sub, c.rng);
     const q = takePrompt(key, c.rng);
-    const birds = group(q.a, '🐦', c, { cx: c.w / 2, maxW: c.w * 0.9, idPrefix: 'v' });
-    const here = [part(c.T.farm.birdsHere(words(q.a, c.lang), q.a), c.lang)];
-    const go = [part(c.T.farm.birdsGo(words(q.b, c.lang), q.b), c.lang)];
-    const left = [part(c.T.farm.birdsLeft, c.lang)];
+    const scene = pickScene('take', TAKE_SCENES, c.vrng);
+    const birds = group(q.a, scene.icon, c, { cx: c.w / 2, maxW: c.w * 0.9, idPrefix: 'v' });
+    const here = sceneSay(c.lang, 'here', scene, q.a);
+    const go = sceneSay(c.lang, 'go', scene, q.b);
+    const left = [part(phrase(c.lang, 'nowTake', c.vrng), c.lang)];
     const flying = birds.slice(q.a - q.b).map((b) => b.id);
     return roundSpec(key, String(q.answer), [...birds, ...numeralCards(q.choices)], q.choices.map(String), [...here, ...go, ...left], [
       { say: here }, { say: go }, { away: flying }, { say: left },
@@ -209,7 +213,7 @@ const builders = {
     const beads = q.seq.map((b, i) => ({ id: `p${i}`, icon: b, bare: true, still: true, at: spot(i) }));
     const slot = { id: 'slot', icon: '❔', bare: true, still: true, at: spot(q.seq.length) };
     const choices = q.choices.map((b, i) => ({ id: b, icon: b, petal: PETALS[i % PETALS.length] }));
-    const ask = [part(c.T.farm.pattern, c.lang)];
+    const ask = [part(phrase(c.lang, 'pattern', c.vrng), c.lang)];
     return roundSpec(kind, q.answer, [...beads, slot, ...choices], q.choices, ask);
   },
 
@@ -226,7 +230,7 @@ const builders = {
       at: at(c.w / 2 + ((i % grid.cols) - (grid.cols - 1) / 2) * grid.cell, TOP_BUTTONS + (availH - rows * grid.cell) / 2 + grid.cell / 2 + Math.floor(i / grid.cols) * grid.cell,
         Math.min(grid.cell, Math.max(MIN_TAP, grid.cell * 0.92 * t.scale))),
     }));
-    const ask = [part(c.T.farm.shape(c.T.farm.shapeNames[kind]), c.lang)];
+    const ask = [part(phrase(c.lang, 'shape', c.vrng, c.T.farm.shapeNames[kind]), c.lang)];
     const found = new Set();
     let misses = 0;
     return {
@@ -241,10 +245,10 @@ const builders = {
         }
         misses += 1;
         api.world.wiggle(id);
-        const say = [part(c.T.tryAgain, c.lang), ...ask];
+        const say = [part(phrase(c.lang, 'tryAgain', c.vrng), c.lang), ...ask];
         if (misses >= 2) {
           q.targets.filter((t) => !found.has(t)).forEach((t) => api.world.glow(t));
-          say.push(part(c.T.glow, c.lang));
+          say.push(part(phrase(c.lang, 'glow', c.vrng), c.lang));
         }
         return api.say(say);
       },
@@ -258,5 +262,5 @@ function roundSpec(subjectId, targetCard, cards, optionIds, parts, script = [{ s
 }
 
 export function buildFarmPrompt(kind, sub, ctx) {
-  return builders[kind](sub, { rng: Math.random, cap: 20, w: 1180, h: 820, ...ctx });
+  return builders[kind](sub, { rng: Math.random, vrng: Math.random, cap: 20, w: 1180, h: 820, ...ctx });
 }

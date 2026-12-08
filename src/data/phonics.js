@@ -8,23 +8,39 @@ export const JOLLY_ORDER = [
 ];
 export const ABC_ORDER = 'abcdefghijklmnopqrstuvwxyz'.split('');
 
-// One picture word per letter; the word starts with the letter's sound.
-// x has none: no common picture word begins with its sound.
-export const FIRST_SOUND_WORDS = {
-  a: { word: 'apple', icon: '🍎' }, b: { word: 'ball', icon: '⚽' },
-  c: { word: 'cat', icon: '🐱' }, d: { word: 'dog', icon: '🐶' },
-  e: { word: 'egg', icon: '🥚' }, f: { word: 'fish', icon: '🐟' },
-  g: { word: 'goat', icon: '🐐' }, h: { word: 'hat', icon: '🎩' },
-  i: { word: 'ink', icon: '🖋️' }, j: { word: 'juice', icon: '🧃' },
-  k: { word: 'kite', icon: '🪁' }, l: { word: 'lion', icon: '🦁' },
-  m: { word: 'moon', icon: '🌙' }, n: { word: 'nose', icon: '👃' },
-  o: { word: 'orange', icon: '🍊' }, p: { word: 'pig', icon: '🐷' },
-  q: { word: 'queen', icon: '👸' }, r: { word: 'rabbit', icon: '🐰' },
-  s: { word: 'sun', icon: '☀️' }, t: { word: 'tiger', icon: '🐯' },
-  u: { word: 'umbrella', icon: '☂️' }, v: { word: 'van', icon: '🚐' },
-  w: { word: 'watch', icon: '⌚' }, y: { word: 'yarn', icon: '🧶' },
-  z: { word: 'zebra', icon: '🦓' },
+// Picture words for each letter, shown by an emoji; every word starts with the letter's sound and is common,
+// concrete and free of brands, fear and meat. The first is the letter's original word. x has none, and q and
+// u have only the words whose first sound is the letter's own (queen is "kw", and "unicorn" starts "yoo").
+const W = (...pairs) => pairs.map(([word, icon]) => ({ word, icon }));
+export const PICTURE_WORDS = {
+  a: W(['apple', '🍎'], ['ant', '🐜'], ['anchor', '⚓']),
+  b: W(['ball', '⚽'], ['bee', '🐝'], ['bus', '🚌'], ['banana', '🍌']),
+  c: W(['cat', '🐱'], ['cow', '🐄'], ['cake', '🍰'], ['cup', '🥤']),
+  d: W(['dog', '🐶'], ['duck', '🦆'], ['drum', '🥁'], ['door', '🚪']),
+  e: W(['egg', '🥚'], ['elephant', '🐘'], ['elf', '🧝'], ['envelope', '✉️']),
+  f: W(['fish', '🐟'], ['frog', '🐸'], ['flower', '🌸'], ['fork', '🍴']),
+  g: W(['goat', '🐐'], ['grapes', '🍇'], ['gift', '🎁'], ['guitar', '🎸']),
+  h: W(['hat', '🎩'], ['hen', '🐔'], ['horse', '🐴'], ['house', '🏠']),
+  i: W(['ink', '🖋️'], ['insect', '🐛'], ['iguana', '🦎']),
+  j: W(['juice', '🧃'], ['jam', '🍓'], ['jar', '🫙'], ['jacket', '🧥']),
+  k: W(['kite', '🪁'], ['key', '🔑'], ['king', '🤴'], ['kangaroo', '🦘']),
+  l: W(['lion', '🦁'], ['leaf', '🍃'], ['lemon', '🍋'], ['lollipop', '🍭']),
+  m: W(['moon', '🌙'], ['mouse', '🐭'], ['mango', '🥭'], ['monkey', '🐒']),
+  n: W(['nose', '👃'], ['nest', '🪺'], ['net', '🥅'], ['nut', '🥜']),
+  o: W(['orange', '🍊'], ['octopus', '🐙'], ['otter', '🦦'], ['olive', '🫒']),
+  p: W(['pig', '🐷'], ['panda', '🐼'], ['pear', '🍐'], ['pen', '🖊️']),
+  q: W(['queen', '👸'], ['question', '❓']),
+  r: W(['rabbit', '🐰'], ['rainbow', '🌈'], ['rocket', '🚀'], ['ring', '💍']),
+  s: W(['sun', '☀️'], ['sock', '🧦'], ['star', '⭐'], ['spoon', '🥄']),
+  t: W(['tiger', '🐯'], ['turtle', '🐢'], ['tree', '🌳'], ['teddy', '🧸']),
+  u: W(['umbrella', '☂️'], ['up', '⬆️']),
+  v: W(['van', '🚐'], ['violin', '🎻'], ['vase', '🏺'], ['vest', '🦺']),
+  w: W(['watch', '⌚'], ['worm', '🪱'], ['window', '🪟'], ['watermelon', '🍉']),
+  y: W(['yarn', '🧶'], ['yo-yo', '🪀'], ['yellow', '🟡'], ['yacht', '⛵']),
+  z: W(['zebra', '🦓'], ['zoo', '🦒']),
 };
+// The first picture word of each letter, kept for the places that need one fixed word.
+export const FIRST_SOUND_WORDS = Object.fromEntries(Object.entries(PICTURE_WORDS).map(([l, list]) => [l, list[0]]));
 
 // Three-letter words for the blend train; every letter is a single-letter sound above.
 export const BLEND_WORDS = [

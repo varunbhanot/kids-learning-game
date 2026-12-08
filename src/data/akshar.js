@@ -41,6 +41,42 @@ export const AKSHAR = {
   'ज्ञ': row('gya', 'ज्ञानी', 'gyaani', '📚'), 'श्र': row('shra', 'श्रमिक', 'shramik', '👷'),
 };
 
+// More picture words for the aksharas that have common ones, beside the first word each has above. Every word
+// begins with its akshar, is shown by an emoji and is free of brands, fear and meat. An akshar with no extra here
+// has no other everyday word that an emoji can show.
+const x = (word, wr, icon) => ({ word, wr, icon });
+const MORE_WORDS = {
+  'अ': [x('अखबार', 'akhbaar', '📰')], 'आ': [x('आलू', 'aaloo', '🥔'), x('आईना', 'aaina', '🪞')],
+  'उ': [x('उपहार', 'uphaar', '🎁')], 'ऊ': [x('ऊन', 'oon', '🧶')], 'ओ': [x('ओस', 'os', '💧')], 'औ': [x('औजार', 'aujaar', '🔧')],
+  'क': [x('केला', 'kelaa', '🍌'), x('कछुआ', 'kachhuaa', '🐢'), x('कलम', 'kalam', '🖊️')],
+  'ख': [x('खीरा', 'kheeraa', '🥒'), x('खिलौना', 'khilaunaa', '🧸')],
+  'ग': [x('गाय', 'gaay', '🐄'), x('गाजर', 'gaajar', '🥕'), x('गेंद', 'gend', '⚽')],
+  'घ': [x('घड़ी', 'ghadi', '⏰'), x('घोड़ा', 'ghodaa', '🐴')],
+  'च': [x('चाँद', 'chaand', '🌙'), x('चूहा', 'choohaa', '🐭')],
+  'ज': [x('जूता', 'jootaa', '👟'), x('जिराफ', 'jiraaf', '🦒')],
+  'झ': [x('झाड़ू', 'jhaadoo', '🧹')],
+  'ट': [x('टोपी', 'topi', '🧢')], 'ड': [x('डिब्बा', 'dibbaa', '📦')],
+  'त': [x('तारा', 'taaraa', '⭐'), x('तरबूज', 'tarbooz', '🍉')],
+  'थ': [x('थैला', 'thailaa', '👜')],
+  'द': [x('दूध', 'doodh', '🥛'), x('दीया', 'deeyaa', '🪔')],
+  'ध': [x('धूप', 'dhoop', '🌞')],
+  'न': [x('नारियल', 'naariyal', '🥥'), x('नाक', 'naak', '👃'), x('नल', 'nal', '🚰')],
+  'प': [x('पेड़', 'ped', '🌳'), x('पत्ता', 'pattaa', '🍃')],
+  'फ': [x('फल', 'phal', '🍑')],
+  'ब': [x('बादल', 'baadal', '☁️'), x('बकरी', 'bakri', '🐐')],
+  'भ': [x('भेड़', 'bhed', '🐑'), x('भुट्टा', 'bhuttaa', '🌽')],
+  'म': [x('मोर', 'mor', '🦚')],
+  'र': [x('रोटी', 'roti', '🫓')],
+  'ल': [x('लकड़ी', 'lakdi', '🪵')],
+  'श': [x('शहद', 'shahad', '🍯')],
+  'स': [x('सूरज', 'sooraj', '☀️'), x('सीढ़ी', 'seedhi', '🪜')],
+  'ह': [x('हाथ', 'haath', '✋')],
+};
+
+// Every picture word of an akshar, its first word first; none when no everyday word begins with the sound.
+export const AKSHAR_WORDS = Object.fromEntries(Object.entries(AKSHAR).filter(([, r]) => r.first)
+  .map(([a, r]) => [a, [{ word: r.word, wr: r.wr, icon: r.icon }, ...(MORE_WORDS[a] ?? [])]]));
+
 // Two-letter words without a matra, then the आ matra words. `letters` are the aksharas
 // she must have met; a word is offered only when she has met all of them.
 const w = (word, wr, icon, letters) => ({ word, wr, icon, letters });

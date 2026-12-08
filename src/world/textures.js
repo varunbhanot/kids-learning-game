@@ -83,3 +83,34 @@ export function emojiTexture(emoji, size = 128) {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+// An emoji cut out like a real sticker - a white border that follows its outline and a soft shadow.
+export function stickerTexture(emoji, size = 160) {
+  const glyph = document.createElement('canvas');
+  glyph.width = glyph.height = size;
+  const g1 = glyph.getContext('2d');
+  g1.textAlign = 'center';
+  g1.textBaseline = 'middle';
+  g1.font = `${size * 0.62}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+  g1.fillText(emoji, size / 2, size / 2 + size * 0.04);
+  const edge = document.createElement('canvas');
+  edge.width = edge.height = size;
+  const g2 = edge.getContext('2d');
+  const b = size * 0.05;
+  for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; g2.drawImage(glyph, Math.cos(a) * b, Math.sin(a) * b); }
+  g2.globalCompositeOperation = 'source-in';
+  g2.fillStyle = '#ffffff';
+  g2.fillRect(0, 0, size, size);
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  g.shadowColor = 'rgba(91,58,140,0.45)';
+  g.shadowBlur = size * 0.05;
+  g.shadowOffsetY = size * 0.025;
+  g.drawImage(edge, 0, 0);
+  g.shadowColor = 'transparent';
+  g.drawImage(glyph, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}

@@ -5,6 +5,7 @@ import {
 } from '../src/engine/numeracy.js';
 import { buildFarmPrompt } from '../src/activities/farm.js';
 import { STRINGS } from '../src/data/strings.js';
+import { PHRASES } from '../src/data/variety.js';
 import { numberWord, EN_WORDS, HI_WORDS } from '../src/data/numbers.js';
 import { loadSettings } from '../src/engine/settings.js';
 
@@ -224,7 +225,7 @@ describe('feeding the bunny: counting aloud and checking the count', () => {
     spec.tap('bunny', api);
     expect(api.log.won).toBeNull();
     expect(api.log.moved).toEqual(['b0', 'b0']);
-    expect(api.log.said.at(-1)).toContain('Oh, have another go!');
+    expect(PHRASES.en.tryAgain.some((x) => api.log.said.at(-1).includes(x))).toBe(true);
     expect(api.log.glowed).toEqual([]);
     spec.tap('bunny', api);
     expect(api.log.glowed).toEqual(Array.from({ length: need }, (_, i) => `b${i}`));
