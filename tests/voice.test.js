@@ -13,6 +13,9 @@ import { POND_KINDS, pondPrompt } from '../src/activities/pond.js';
 import { STEADY } from '../src/engine/adaptive.js';
 import { maxClipBytes } from '../scripts/voice-config.mjs';
 import { statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mp3Rate } from '../scripts/mp3.mjs';
+import { toClipRate, CLIP_KBPS } from '../scripts/reencode-voices.mjs';
 import { PHRASES } from '../src/data/variety.js';
 import { exampleWord, soundLine, clipKey, fixedLines, resolveClips, splitAtNumber } from '../src/audio/lines.js';
 
@@ -24,6 +27,29 @@ function lcg(seed) {
   let s = seed;
   return () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
 }
+
+// Intent: approved plan KILG-47, island-frame: every voice clip is 48 kbps mono so the download stays under 80 MB
+// with the new spots; a clip made or merged at a higher rate fails here until `node scripts/reencode-voices.mjs`.
+describe('clip rate', () => {
+  it('every clip the manifest lists is 48 kbps or less, read from its own frame headers', () => {
+    const over = [...new Set(Object.values(manifest.clips))].filter((file) => mp3Rate(readFileSync(`${root}public/voice/${file}`)).maxKbps > 48);
+    expect(over).toEqual([]);
+  });
+  it('the runaway bound counts 6,000 bytes a second', () => {
+    expect(maxClipBytes('x'.repeat(10))).toBe(6000 * (4 + 0.3 * 10));
+  });
+  const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
+  it.skipIf(!hasFfmpeg)('re-encoding takes a 128 kbps clip to 48 kbps, keeps its length and is a no-op the second time', () => {
+    const made = spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=2', '-ar', '22050', '-ac', '1', '-b:a', '128k', '-f', 'mp3', 'pipe:1'], { maxBuffer: 1 << 24 }).stdout;
+    expect(mp3Rate(made).maxKbps).toBe(128);
+    const small = toClipRate(made);
+    const r = mp3Rate(small);
+    expect(r.maxKbps).toBe(CLIP_KBPS);
+    expect(r.seconds).toBeGreaterThan(1.9);
+    expect(r.seconds).toBeLessThan(2.2);
+    expect(small.length).toBeLessThan(made.length * 0.45);
+  });
+});
 
 describe('every line has a clip', () => {
   // Review finding: a 63 s clip for a 37-character line must never ship; the bound is the maker's own.

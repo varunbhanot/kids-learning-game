@@ -8,6 +8,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fixedLines, clipKey } from '../src/audio/lines.js';
+import { toClipRate } from './reencode-voices.mjs';
 import { MODEL, LANGUAGE_CODE, SPEAKERS, AUDITION, AUDITION_LINES, maxClipBytes } from './voice-config.mjs';
 
 
@@ -28,7 +29,8 @@ async function synthesize(text, lang, speaker, key) {
     });
     if (res.ok) {
       const { audios } = await res.json();
-      return Buffer.concat(audios.map((a) => Buffer.from(a, 'base64')));
+      // Sarvam answers at 128 kbps; clips ship at 48 kbps (see reencode-voices.mjs).
+      return toClipRate(Buffer.concat(audios.map((a) => Buffer.from(a, 'base64'))));
     }
     if (res.status === 402) throw new Error('Sarvam says the credits have run out. Clips made so far are kept; run again after adding credits.');
     if (res.status === 429 || res.status >= 500) { await new Promise((r) => setTimeout(r, 2000 * 2 ** attempt)); continue; }
