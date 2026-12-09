@@ -1,10 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from './base.js';
-import { openGame, state, enterActivity, playOnePrompt } from './helpers.js';
+import { openGame, state, enterActivity, playOnePrompt, learn, seedProgress } from './helpers.js';
 import { STICKERS, stickerName } from '../src/data/stickers.js';
 import { STRINGS } from '../src/data/strings.js';
-import { freshProgress, subjectOf } from '../src/engine/progress.js';
-import { pickNext, recordPrompt, dayNumber } from '../src/engine/adaptive.js';
 import { JOLLY_ORDER, BLEND_WORDS } from '../src/data/phonics.js';
 
 // Intent: approved plan kilg-plan-soft-look-and-stickers, Part 2 - the picker offers stickers she lacks and Mithu names the pick;
@@ -115,31 +113,23 @@ test.describe('slow clip', () => {
 // Intent: review of this change - the island-only line "something new woke up" must not be said inside the book,
 // and is said once she is back on the island.
 test('a rung that woke is announced on the island, not inside the open book', async ({ page }) => {
-  const progress = freshProgress();
-  progress.stickers = ['🦄'];
-  const learn = (name, order) => {
-    const sub = subjectOf(progress, name, order);
-    let s = 5;
-    const rng = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
-    for (const day of [dayNumber() - 3, dayNumber() - 2]) {
-      const seen = new Set();
-      for (let i = 0; i < 6000 && !order.every((id) => seen.has(id) && sub.items[id]); i++) {
-        const { id } = pickNext(sub, rng, day);
-        recordPrompt(sub, id, 0, order, { day });
-        seen.add(id);
-      }
-    }
-  };
-  learn('phonics', JOLLY_ORDER);
-  learn('blend', BLEND_WORDS.map((w) => w.word));
-  await page.addInitScript((p) => { if (!localStorage.getItem('mithu.progress.v2')) localStorage.setItem('mithu.progress.v2', JSON.stringify(p)); }, progress);
+  await seedProgress(page, (p) => {
+    p.stickers = ['🦄'];
+    learn(p, 'phonics', JOLLY_ORDER);
+    learn(p, 'blend', BLEND_WORDS.map((w) => w.word));
+  });
   await openGame(page);
   const woke = STRINGS.en.woke.garden;
   const spoken = () => page.evaluate(() => window.__mithu.spoken());
-  await page.mouse.click(600, 120); // the first touch starts the hello; the woke line follows it
-  await page.locator('#book').dispatchEvent('click');
-  await page.waitForTimeout(6000);
+  // The hello lasts 6 s instead of 250 ms, so the book is open well before it ends and the woke line that follows it.
+  await page.evaluate(() => { window.__speechMs = 6000; });
+  await page.mouse.click(600, 120);
+  await expect.poll(async () => (await page.evaluate(() => window.__mithu.playedClips())).some((x) => x.includes('I am Mithu'))).toBe(true);
+  await page.click('#book');
+  await expect(page.locator('#bookview')).toBeVisible();
+  await page.waitForTimeout(7500); // past the end of the hello
   expect(await spoken()).not.toContain(woke);
-  await page.locator('#book-close').dispatchEvent('click');
+  expect((await state(page)).woke).toEqual({});
+  await page.click('#book-close');
   await expect.poll(async () => (await spoken()).includes(woke)).toBe(true);
 });

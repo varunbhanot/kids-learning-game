@@ -1,5 +1,7 @@
 import { expect } from '@playwright/test';
 import { guidePoints } from '../src/activities/trace.js';
+import { freshProgress, subjectOf } from '../src/engine/progress.js';
+import { pickNext, recordPrompt, dayNumber } from '../src/engine/adaptive.js';
 
 export const state = (page) => page.evaluate(() => window.__mithu.state());
 
@@ -84,3 +86,25 @@ export async function openParentCorner(page, answerWrongFirst = false) {
   await page.click('#gate-go');
   await expect(page.locator('[data-testid=parent-panel]')).toBeVisible();
 }
+
+// Plays a subject through the real engine on two days, right first time, so the save is what real play leaves behind.
+export function learn(progress, name, order, days = [dayNumber() - 3, dayNumber() - 2]) {
+  const sub = subjectOf(progress, name, order);
+  let s = 5;
+  const rng = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
+  for (const day of days) {
+    const seen = new Set();
+    for (let i = 0; i < 6000 && !order.every((id) => seen.has(id) && sub.items[id]); i++) {
+      const { id } = pickNext(sub, rng, day);
+      recordPrompt(sub, id, 0, order, { day });
+      seen.add(id);
+    }
+  }
+}
+
+// Seeds a version 2 save built by `build`, once, before the game loads.
+export const seedProgress = (page, build) => {
+  const progress = freshProgress();
+  build(progress);
+  return page.addInitScript((p) => { if (!localStorage.getItem('mithu.progress.v2')) localStorage.setItem('mithu.progress.v2', JSON.stringify(p)); }, progress);
+};

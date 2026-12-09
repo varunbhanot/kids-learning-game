@@ -1,7 +1,5 @@
 import { test, expect } from './base.js';
-import { state, openGame, waitPrompt, tapCard } from './helpers.js';
-import { freshProgress, subjectOf } from '../src/engine/progress.js';
-import { pickNext, recordPrompt, dayNumber } from '../src/engine/adaptive.js';
+import { state, openGame, waitPrompt, tapCard, learn, seedProgress } from './helpers.js';
 import { JOLLY_ORDER, BLEND_WORDS } from '../src/data/phonics.js';
 import { AKSHAR_ORDER, JOIN_WORDS } from '../src/data/akshar.js';
 import { farmOrder } from '../src/engine/numeracy.js';
@@ -15,25 +13,7 @@ const shot = async (page, name) => {
   if (process.env.EVIDENCE) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.EVIDENCE}/${name}.png` }); }
 };
 
-// Plays a subject through the real engine on two days, right first time, so the save is what real play leaves behind.
-function learn(progress, name, order, days = [dayNumber() - 3, dayNumber() - 2]) {
-  const sub = subjectOf(progress, name, order);
-  let s = 5;
-  const rng = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
-  for (const day of days) {
-    const seen = new Set();
-    for (let i = 0; i < 6000 && !order.every((id) => seen.has(id) && sub.items[id]); i++) {
-      const { id } = pickNext(sub, rng, day);
-      recordPrompt(sub, id, 0, order, { day });
-      seen.add(id);
-    }
-  }
-}
-const seed = (page, build) => {
-  const progress = freshProgress();
-  build(progress);
-  return page.addInitScript((p) => { if (!localStorage.getItem('mithu.progress.v2')) localStorage.setItem('mithu.progress.v2', JSON.stringify(p)); }, progress);
-};
+const seed = seedProgress;
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('mithu.progress.v2')));
 const spoken = (page) => page.evaluate(() => window.__mithu.spoken());
 
