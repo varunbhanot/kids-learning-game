@@ -22,7 +22,7 @@ const tones = (() => {
   return t;
 })();
 export const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: tones, ...extra });
-const INK = new THREE.MeshBasicMaterial({ color: '#7a5aa6', side: THREE.BackSide });
+export const INK = new THREE.MeshBasicMaterial({ color: '#7a5aa6', side: THREE.BackSide });
 
 // Inverted-hull outline sized per axis from the geometry's box, so flat and tall shapes get an even line.
 export function outlined(mesh, w = 0.05) {

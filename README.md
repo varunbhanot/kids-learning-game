@@ -55,6 +55,10 @@ remembers which). Each word list names its source in `src/data/phonics.js` and `
 lines are listed by `rungLines()` in `src/audio/lines.js` and play in the device voice until `npm run voices`
 makes their clips.
 
+## The island grows with her
+
+A letter, akshara or farm skill shows on the island as a bud once she has got it (box 1, "got it today") and as a bloom once she knows it (box 4): flowers in the Sound Garden, lotuses in Akshar Pond, plants and animals in front of the barn. Each item keeps the highest stage it ever reached (`grown`), so a later slip never takes a bud or bloom away; saves from before it fall back to the box. The island never shows a number, count or empty place; the pond and farm have 24 places each and share them between neighbouring items (`src/engine/garden.js`). Flowers and lotuses are instanced meshes (a few draw calls however many grow). When she is back on the island after an item first blooms, Mithu makes her cheer face and says a cheer line, at most once a session.
+
 ## Publishing and installing
 
 `.github/workflows/pages.yml` publishes `dist/` to GitHub Pages on every push to `main`, after the unit tests and

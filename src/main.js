@@ -8,7 +8,8 @@ import { applySpotRow } from './ui/spotrow.js';
 import { createWorld } from './world/world.js';
 import { JOLLY_ORDER, ABC_ORDER, FIRST_SOUND_WORDS, BLEND_WORDS } from './data/phonics.js';
 import { t, STICKERS } from './data/strings.js';
-import { pickNext, recordPrompt, choicesFor, daysRightCount, beginSession } from './engine/adaptive.js';
+import { pickNext, recordPrompt, choicesFor, daysRightCount, beginSession, grownOf, BLOOM } from './engine/adaptive.js';
+import { islandGrowth } from './engine/garden.js';
 import { spotView } from './engine/overview.js';
 import { createRound, tap } from './engine/round.js';
 import { loadProgress, saveProgress, subjectOf, countPrompt, freshProgress, clearProgress } from './engine/progress.js';
@@ -59,6 +60,23 @@ function named(lead, tail, whole) {
 const order = () => (settings.order === 'abc' ? ABC_ORDER : JOLLY_ORDER);
 const phonics = () => subjectOf(progress, 'phonics', order());
 const persist = () => saveProgress(progress);
+
+// The island grows with what she has learned. A new bloom is pointed out at most once a session, when she is back on the island.
+let newBloom = false;
+let bloomPointedOut = false;
+let pointedOutTimes = 0; // read by the browser journey only
+const showGrowth = (opts) => world.setGrowth(islandGrowth(progress, { letters: order(), numberCap: settings.numberCap }), opts);
+function pointOutBloom(id) {
+  if (!newBloom || bloomPointedOut) return;
+  newBloom = false;
+  bloomPointedOut = true;
+  setTimeout(() => {
+    if (!alive(id) || screen !== 'island' || wind.asleep) return;
+    pointedOutTimes += 1;
+    world.cheer(3);
+    talk([{ text: phr('cheer'), lang: lang() }]);
+  }, 1800);
+}
 const phr = (key) => phrase(lang(), key);
 const ladderCtx = () => ({ progress, cap: settings.numberCap });
 const setWordBar = (text) => {
@@ -103,6 +121,8 @@ function showIsland() {
   screen = 'island';
   if (wind.asleep) return showSleep();
   world.flyTo('island');
+  showGrowth({ delay: 1.2 });
+  pointOutBloom(run);
   $('spots').innerHTML = pick('Sound Garden', '🌸', 'spot-garden') + pick('Akshar Pond', '🪷', 'spot-pond') + pick('Counting Farm', '🐇', 'spot-farm');
   $('spot-garden').onclick = () => goSpot('garden');
   $('spot-pond').onclick = () => goSpot('pond');
@@ -382,7 +402,9 @@ function subjectInfo(name) {
 }
 function recordAnswer(subject, target, misses, wrong = []) {
   const { sub, ids } = subjectInfo(subject);
+  const before = grownOf(sub.items[target]);
   recordPrompt(sub, target, misses, ids, { wrong });
+  if (before < BLOOM && grownOf(sub.items[target]) === BLOOM) newBloom = true;
   persist();
 }
 
@@ -467,6 +489,7 @@ function showSleep(speak = false) {
 }
 function wake() {
   beginSession();
+  bloomPointedOut = false;
   wind.asleep = false;
   wind.startedAt = null;
   world.setNight(false);
@@ -507,19 +530,20 @@ $('grownup').onclick = () => {
     overview: grownUpOverview,
     setSettings: (next) => { settings = { ...settings, ...next }; saveSettings(settings); },
     wake: () => { wake(); },
-    reset: () => { clearProgress(); Object.assign(progress, freshProgress()); world.clearStickers(); },
+    reset: () => { clearProgress(); Object.assign(progress, freshProgress()); world.clearStickers(); newBloom = false; showGrowth({ instant: true }); },
     onClose: async () => { await refreshClips(); if (wind.asleep) showSleep(); else showIsland(); },
   });
 };
 
 // ---- start --------------------------------------------------------------
 progress.stickers.forEach((s, i) => world.addSticker(s, i));
+showGrowth({ instant: true });
 Promise.all([document.fonts.load('700 40px Andika'), document.fonts.load('700 40px "Noto Sans Devanagari"')]).then(() => manifestReady).finally(showIsland);
 
 if (new URLSearchParams(location.search).has('hooks')) {
   // Read-only view for the browser journey; no way to answer for her.
   window.__mithu = {
-    state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, kind: current?.kind ?? null, word: current?.wordBar ?? null, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [], aksharIntroduced: progress.subjects.akshar?.introduced ?? [], farm: current?.view?.() ?? null, woke: { ...progress.woke } }),
+    state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, kind: current?.kind ?? null, word: current?.wordBar ?? null, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [], growth: islandGrowth(progress, { letters: order(), numberCap: settings.numberCap }), aksharIntroduced: progress.subjects.akshar?.introduced ?? [], farm: current?.view?.() ?? null, woke: { ...progress.woke } }),
     openRungs: () => openRungs(ladderCtx()).map((r) => r.kind),
     card: (cardId) => world.cardScreen(cardId),
     cardIds: () => world.cardIds(),
