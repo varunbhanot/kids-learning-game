@@ -41,6 +41,10 @@ const walk = (dir) => readdirSync(dir).flatMap((f) => {
   return statSync(p).isDirectory() ? walk(p) : [p];
 });
 
+// The built download stays under 80 MB so it installs and caches on a tablet with little free space.
+export const MAX_BUILD_BYTES = 80 * 1024 * 1024;
+export const buildBytes = (files) => files.reduce((sum, p) => sum + statSync(p).size, 0);
+
 // `roots` are the folders whose contents are served from the site's top, so public/voice/x.mp3 and dist/voice/x.mp3 are both voice/x.mp3.
 export function scan(paths, { clips = new Set(), roots = ['public'] } = {}) {
   const served = (p) => { const r = roots.find((d) => p.startsWith(`${d}/`)); return r ? p.slice(r.length + 1) : p; };
@@ -62,6 +66,11 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   });
   if (found.length) {
     console.error('Not safe to publish:\n' + found.join('\n'));
+    process.exit(1);
+  }
+  const bytes = buildBytes(built);
+  if (bytes > MAX_BUILD_BYTES) {
+    console.error(`The built download is ${(bytes / 1048576).toFixed(1)} MB, over the ${MAX_BUILD_BYTES / 1048576} MB limit.`);
     process.exit(1);
   }
   console.log(`Checked ${tracked.length + built.length} files: no personal data.`);

@@ -56,6 +56,25 @@ remembers which). Each word list names its source in `src/data/phonics.js` and `
 lines are listed by `rungLines()` in `src/audio/lines.js` and play in the device voice until `npm run voices`
 makes their clips.
 
+## The play spot registry and the learning map
+
+`src/engine/spots.js` lists every play spot once: name, place on the island, subjects, NEP tags and the goals it is
+meant for. The island buttons (up to 7, in two rows on a narrow screen), the tap places, the learning map, the
+suggestion and the home ideas all read it. Story Nest, Rainbow Hill, Wonder Woods and the Art and Music corner are
+registered with `open: false`, so they stay off the island until each one's own activity is built and sets `open: true`.
+`?hooks=1&open=story,rainbow,woods,art` forces them open for the browser journey only.
+
+Every item carries an NEP tag, a goal and a competency code from NCERT's "Learning Outcomes at the Foundational
+Stage" (`src/data/nep.js`; a test checks each tag exists in that list and sits under its goal). The grown-up corner's
+"Learning map" shows one row per NCF-FS goal: the spots that practise it, what is Known, Learning, Next up and Often
+mixed up, minutes per spot over the last 7 days (`progress.played`, kept 14 days), and for goals a tap cannot judge
+fairly a Balvatika 3 example left to the grown-up. A red/green note appears when the pair was mixed up on 3 or more days.
+
+The corner also shows one try-at-home idea a day (`src/data/home.js`, picked from what she played last) and, said at
+sunset after goodnight, one goodnight mission that is never checked; a switch in the corner turns missions off. Once
+a session on the island Mithu names one spot and it glows: the weekly focus the grown-up set (it lasts 7 days) or the spot
+with the most skills due. She still chooses where to play.
+
 ## The island grows with her
 
 A letter, akshara or farm skill shows on the island as a bud once she has got it (box 1, "got it today") and as a bloom once she knows it (box 4): flowers in the Sound Garden, lotuses in Akshar Pond, plants and animals in front of the barn. Each item keeps the highest stage it ever reached (`grown`), so a later slip never takes a bud or bloom away; saves from before it fall back to the box. The island never shows a number, count or empty place; the pond and farm have 24 places each and share them between neighbouring items (`src/engine/garden.js`). Flowers and lotuses are instanced meshes (a few draw calls however many grow). When she is back on the island after an item first blooms, Mithu makes her cheer face and says a cheer line, at most once a session.
@@ -77,13 +96,14 @@ loads the newest publish, and the cache is replaced behind it; offline it opens 
 - `src/world/` three.js island, unicorn guide and choice cards
 - `src/activities/` finger tracing, the Akshar Pond prompts (`pond.js`), the Sound Garden rungs (`garden.js`) and the Counting Farm prompts (`farm.js`)
 - `src/audio/` Mithu's voice clips and device voices (`voice.js`), the list of every line she says (`lines.js`) and parent-recorded sounds (`clips.js`, IndexedDB)
+- `src/engine/spots.js` the play spot registry; `learningmap.js` and `home.js` feed the grown-up corner
 - `scripts/make-voices.mjs` makes the voice clips; `public/voice/` holds them and their manifest
 - `src/ui/parent.js` the grown-up corner (gate, settings, recorder, reset)
 
 ## Voices
 
 Every fixed line Mithu says is a pre-made clip from Sarvam's Bulbul v4 Flash voice, in English and in Hindi. The
-clips ship with the game (`public/voice/`, about 700 small MP3s listed in `manifest.json`), so they play offline and
+clips ship with the game (`public/voice/`, about 1,100 small 48 kbps mono MP3s listed in `manifest.json`), so they play offline and
 nothing is sent anywhere while a child plays. The device voice says only her name and any line without a clip, so
 the grown-up corner still names a missing device voice. A parent's recording of a letter plays instead of its clip.
 
@@ -96,6 +116,10 @@ line costs a few paise; `npm run voices -- --dry` counts the characters without 
 in `SARVAM_API_KEY` (never in the game or the repository), and the voice named in `scripts/voice-config.mjs`; a new
 voice remakes every line and removes the old files once the whole set is made. Bulbul v4 Flash costs 2 rupees per
 1,000 characters; the whole set is about 12,900 characters.
+
+Every clip is re-encoded to 48 kbps mono (`scripts/reencode-voices.mjs`, which needs `ffmpeg`; `npm run voices` does
+the same to each new clip), and a test fails any clip above that rate. The built download is held under 80 MB by
+`scripts/check-public.mjs dist`.
 
 Device voices cannot say a pure "sss", and neither do the clips, so until a parent records the sound in the grown-up
 corner Mithu says "s, as in sun".

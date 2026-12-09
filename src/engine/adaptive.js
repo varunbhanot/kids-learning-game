@@ -18,6 +18,7 @@ const CYCLE_FAMILIAR = 7;
 const CYCLE_LENGTH = 10;
 const CURRENT_WINDOW = 5;
 const STEADY_NEEDED = 4;
+const MIXUP_DAYS_KEPT = 14;
 const MIXED_UP_FROM_BOX = 3; // a mix-up is offered as a distractor from the asked-in-a-week box on
 
 // Whole local calendar days since 1970. A time-zone or daylight-saving shift cannot repeat or skip a day number;
@@ -26,7 +27,7 @@ export function dayNumber(date = new Date()) {
   return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
 }
 
-export const newItem = () => ({ step: MEETING, seen: 0, right: 0, missed: 0, box: 0, due: 0, daysRight: 0, lastRightDay: null, confused: {}, grown: 0 });
+export const newItem = () => ({ step: MEETING, seen: 0, right: 0, missed: 0, box: 0, due: 0, daysRight: 0, lastRightDay: null, confused: {}, confusedOn: {}, grown: 0 });
 
 // One play session = one page load or one wake-up, and never spans two days (a tablet left open overnight
 // starts a new one); the due-item caps are per session and never saved.
@@ -169,7 +170,14 @@ export function recordPrompt(subject, id, misses, order, { day = dayNumber(), wr
   } else {
     item.missed += 1;
     // only items of this subject can be mixed up with it (farm cards also include sides and colours)
-    for (const other of wrong) if (other !== id && subject.items[other]) item.confused[other] = (item.confused[other] ?? 0) + 1;
+    for (const other of wrong) {
+      if (other === id || !subject.items[other]) continue;
+      item.confused[other] = (item.confused[other] ?? 0) + 1;
+      // The days a mix-up happened on (the last 14), so the grown-up view can tell a lasting one from a slip.
+      const days = (item.confusedOn[other] ??= []);
+      if (!days.includes(day)) days.push(day);
+      if (days.length > MIXUP_DAYS_KEPT) days.shift();
+    }
     if (item.box === 0) {
       item.step = Math.max(MEETING, item.step - 1);
     } else {

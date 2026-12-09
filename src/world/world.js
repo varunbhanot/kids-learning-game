@@ -6,6 +6,7 @@ import { toon, outlined, cushion, softTree, softFlower, softBarn, dotTexture } f
 import { LOOK } from '../look.js';
 import { createGrowth } from './grow.js';
 import { PLACES } from '../engine/garden.js';
+import { SPOTS as REGISTRY, spotById } from '../engine/spots.js';
 
 const cutout = LOOK.sticker_look === 'cutout';
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.9, ...extra });
@@ -136,6 +137,38 @@ export function createWorld(canvas) {
   // What she has learned: buds and blooms at the three play spots
   const growth = createGrowth({ garden, pond, farm, tween: (d, step, done) => tween(d, step, done), counts: PLACES });
 
+  // A spot beyond the garden, pond and farm stands on the island as a pad with its picture on it, tapped like them.
+  // Its own part may dress the place further; the nest and the rainbow arch are already there.
+  const placed = new Set(['garden', 'pond', 'farm']);
+  function addPlace(spot) {
+    if (placed.has(spot.id)) return;
+    placed.add(spot.id);
+    const group = new THREE.Group();
+    group.position.set(spot.place.x, 0, spot.place.z);
+    const pad = outlined(new THREE.Mesh(cushion(2.2, 2.2, 0.2, 0.1), toon('#fff3c9')), 0.035);
+    pad.position.y = 0.2;
+    group.add(pad);
+    emojiSprite(group, spot.icon);
+    scene.add(group);
+    spotHit(spot.id, new THREE.Vector3(spot.place.x, 0, spot.place.z), spot.place.radius);
+  }
+
+  // The spot Mithu has just suggested glows on the ground until she picks or goes elsewhere.
+  const glowRing = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.9, 40), new THREE.MeshBasicMaterial({ color: '#fff176', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+  glowRing.rotation.x = -Math.PI / 2;
+  glowRing.position.y = 0.32;
+  glowRing.visible = false;
+  scene.add(glowRing);
+  let glowing = false;
+  function glowSpot(id) {
+    glowing = !!id;
+    glowRing.visible = glowing;
+    if (!id) return;
+    const { x, z } = placeVector(id);
+    glowRing.position.x = x;
+    glowRing.position.z = z;
+  }
+
   // Mithu
   const mithu = buildUnicorn();
   mithu.position.copy(SPOTS.nest.pos).add(new THREE.Vector3(1.8, 0.2, 1));
@@ -177,6 +210,15 @@ export function createWorld(canvas) {
     pond: { pos: new THREE.Vector3(4.5, 5.2, 11.5), look: new THREE.Vector3(5, 1.2, 1) },
     farm: { pos: new THREE.Vector3(0, 5.2, 14.5), look: new THREE.Vector3(0, 1.2, 5) },
   };
+  // A spot added later has no hand-set shot: the camera frames its place from the front, as for the farm.
+  const placeVector = (name) => {
+    const p = SPOTS[name]?.pos ?? (() => { const { x, z } = spotById(name, REGISTRY).place; return new THREE.Vector3(x, 0, z); })();
+    return p.clone();
+  };
+  const placeShot = (name) => {
+    const p = placeVector(name);
+    return { pos: new THREE.Vector3(p.x * 0.8, 5.2, p.z + 9.5), look: new THREE.Vector3(p.x, 1.2, p.z) };
+  };
   let look = shots.island.look.clone();
   camera.position.copy(shots.island.pos);
   camera.lookAt(look);
@@ -189,14 +231,14 @@ export function createWorld(canvas) {
   function flyTo(name) {
     const from = camera.position.clone();
     const fromLook = look.clone();
-    const to = shots[name];
+    const to = shots[name] ?? placeShot(name);
     tween(1.4, (k) => {
       const e = ease(k);
       camera.position.lerpVectors(from, to.pos, e);
       look.lerpVectors(fromLook, to.look, e);
       camera.lookAt(look);
     });
-    const dest = name === 'island' ? mithuHome : SPOTS[name].pos.clone().add(new THREE.Vector3(2.4, 0.2, -2.2));
+    const dest = name === 'island' ? mithuHome : placeVector(name).add(new THREE.Vector3(2.4, 0.2, -2.2));
     const m0 = mithu.position.clone();
     tween(1.2, (k) => mithu.position.lerpVectors(m0, dest, ease(k)));
   }
@@ -388,6 +430,7 @@ export function createWorld(canvas) {
     stars.material.opacity = Math.max(0, k * 1.4 - 0.4);
     moon.material.opacity = Math.max(0, k * 1.4 - 0.4);
 
+    if (glowing) glowRing.material.opacity = reduceMotion() ? 0.7 : 0.55 + Math.sin(t * 4) * 0.3;
     for (const c of cards) {
       const m = c.mesh;
       const born = Math.min(1, Math.max(0, (t - c.born) * 2.2));
@@ -415,9 +458,11 @@ export function createWorld(canvas) {
   requestAnimationFrame(loop);
 
   return {
-    flyTo, setGrowth: growth.set, showCards, addCards, moveCard, flyAway,
+    flyTo, addPlace, glowSpot, setGrowth: growth.set, showCards, addCards, moveCard, flyAway,
     clearStage, wiggle, bloom, glow, addSticker, clearStickers, setNight, setTalking, cheer, pick,
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+    // The top of the back of the tap target: the tall targets of the spots in front would otherwise cover it.
+    spotScreen: (id) => { const v = placeVector(id).setY(2.8).add(new THREE.Vector3(0, 0, -0.5 * (spotById(id, REGISTRY)?.place.radius ?? 2))).project(camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }; },
     cardScreen, cardIds, cardReady, get stickerCount() { return stickerGroup.children.length; },
   };
 }

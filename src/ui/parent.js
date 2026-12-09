@@ -68,6 +68,20 @@ export function openParent(root, ctx) {
     const know = (spot) => `<div data-testid="know-${esc(spot.title)}"><h4>${esc(spot.title)}</h4>${spot.view.played
       ? `<p class="note"><b>Known:</b> ${esc(spot.view.known || 'none yet')}<br><b>Learning:</b> ${esc(spot.view.learning || 'nothing yet')}<br><b>Next up:</b> ${esc(spot.view.next || 'nothing more yet')}<br><b>Often mixed up:</b> ${esc(spot.view.mixed || 'nothing yet')}</p>`
       : `<p class="note">Not played yet. Next up: ${esc(spot.view.next || 'nothing more yet')}</p>`}</div>`;
+    const map = ctx.learningMap();
+    const home = ctx.home();
+    const minutes = (m) => (m === 1 ? '1 minute' : `${m} minutes`);
+    const goalRow = (r) => {
+      const where = r.spots.length
+        ? `<b>Played in:</b> ${r.spots.map((sp) => `${esc(sp.name)} (${minutes(sp.minutes)} in the last 7 days)`).join(', ')}`
+        : r.leftToYou ? '<b>Left to you:</b> a screen cannot judge this fairly.' : 'No play spot for this yet.';
+      const v = r.view;
+      const knows = v?.played
+        ? `<br><b>Known:</b> ${esc(v.known || 'none yet')}<br><b>Learning:</b> ${esc(v.learning || 'nothing yet')}<br><b>Next up:</b> ${esc(v.next || 'nothing more yet')}<br><b>Often mixed up:</b> ${esc(v.mixed || 'nothing yet')}`
+        : r.spots.length ? '<br>Not played yet.' : '';
+      const eg = r.example ? `<br><b>At home (Balvatika 3, ${esc(r.example.competency)}):</b> she ${esc(r.example.words)}.` : '';
+      return `<div data-testid="goal-${esc(r.code)}"><h4>${esc(r.code)} · ${esc(r.words)}</h4><p class="note">${where}${knows}${eg}</p></div>`;
+    };
     root.innerHTML = `<div class="panel" role="dialog" aria-label="Grown-ups corner" data-testid="parent-panel">
       <h2>Grown-ups corner</h2>
       <p class="note" data-testid="parent-note">${esc(note)}</p>
@@ -94,13 +108,24 @@ export function openParent(root, ctx) {
       <h3>What she knows</h3>
       <p class="note">An item is known once she gets it right on several different days (the day she learns it, the next day, 3 days on and a week on). Only you see this.</p>
       ${ctx.overview().map(know).join('')}
+      <h3>Learning map</h3>
+      <p class="note">What she has learned, by the goals of India's national curriculum for ages 3 to 8 (NCF-FS 2022, NCERT's Balvatika 3 level). Where a screen cannot judge fairly, the goal is yours, with an example of what it looks like at home.</p>
+      <div data-testid="learning-map">${map.rows.map(goalRow).join('')}${map.note ? `<p class="warn" data-testid="colour-note">${esc(map.note)}</p>` : ''}</div>
+      <h3>Try at home</h3>
+      <p class="note" data-testid="home-idea">${esc(home.idea)}</p>
+      <label for="p-missions">Goodnight mission</label>
+      <select id="p-missions"><option value="on" ${s.missions ? 'selected' : ''}>On: Mithu says one small mission at sunset</option><option value="off" ${s.missions ? '' : 'selected'}>Off</option></select>
+      ${s.missions ? `<p class="note" data-testid="home-mission">Tonight's mission: ${esc(home.mission)} Nothing checks it.</p>` : ''}
+      <label for="p-focus">This week Mithu suggests</label>
+      <select id="p-focus"><option value="" ${s.focus ? '' : 'selected'}>The spot with the most skills due</option>${home.spots.map((sp) => `<option value="${esc(sp.id)}" ${s.focus === sp.id ? 'selected' : ''}>${esc(sp.name)}</option>`).join('')}</select>
+      <p class="note">She still chooses where to play. A set focus lasts a week.</p>
       <p class="note">Stickers: ${ctx.progress.stickers.length}</p>
       <div class="row"><button class="small" id="p-wake">Wake the island</button>
       <button class="small" id="p-reset">Reset her progress</button></div>
       <p><button class="small primary" id="p-save">Save and close</button></p></div>`;
     const q = (sel) => root.querySelector(sel);
     q('#p-save').onclick = () => {
-      ctx.setSettings({ name: q('#p-name').value.trim(), playMinutes: Number(q('#p-minutes').value), order: q('#p-order').value, language: q('#p-lang').value, numberCap: Number(q('#p-cap').value) });
+      ctx.setSettings({ name: q('#p-name').value.trim(), playMinutes: Number(q('#p-minutes').value), order: q('#p-order').value, language: q('#p-lang').value, numberCap: Number(q('#p-cap').value), missions: q('#p-missions').value === 'on', focus: q('#p-focus').value, focusSince: q('#p-focus').value === s.focus ? s.focusSince : ctx.today() });
       close();
     };
     q('#p-wake').onclick = () => { ctx.wake(); showPanel('The island is awake again.'); };

@@ -276,3 +276,21 @@ describe('what gets asked (approved plan: due first, capped, known only when not
     }
   });
 });
+
+// Intent: approved plan KILG-47, island-frame: "a red and green mix-up that lasts 3 days or more" needs the days a
+// mix-up happened on, kept with the item.
+describe('days a mix-up happened on', () => {
+  it('keeps each day once, for the last 14, and old saves without the record still count slips', () => {
+    const order = ['a', 'b'];
+    const s = createSubject(order);
+    for (const day of [1, 1, 2, 5]) recordPrompt(s, 'a', 1, order, { day, wrong: ['b'] });
+    expect(s.items.a.confusedOn).toEqual({ b: [1, 2, 5] });
+    for (let day = 10; day < 30; day++) recordPrompt(s, 'a', 1, order, { day, wrong: ['b'] });
+    expect(s.items.a.confusedOn.b).toHaveLength(14);
+    expect(s.items.a.confusedOn.b.at(-1)).toBe(29);
+    delete s.items.b.confusedOn;
+    recordPrompt(s, 'b', 1, order, { day: 30, wrong: ['a'] });
+    expect(s.items.b.confusedOn).toEqual({ a: [30] });
+    expect(s.items.b.confused).toEqual({ a: 1 });
+  });
+});

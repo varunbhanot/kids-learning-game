@@ -74,6 +74,9 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 /* The play-spot row: rows and button width come from spotRow() in src/ui/spotrow.js. It keeps 72 px in from each side,
    clear of Home, the book and the grown-up button. */
 #spots { padding: 0 72px; gap: 18px; }
+/* The spot Mithu suggested: a yellow ring that stays when motion is reduced, and a gentle pulse otherwise. */
+:root[data-shape="bubble"] .pick.suggested .icon { box-shadow: var(--puff), 0 0 0 7px #fff176, 0 0 24px 10px #fff17699; animation: suggested 1.6s ease-in-out infinite; }
+@keyframes suggested { 50% { transform: scale(1.07); } }
 :root[data-shape="bubble"] #spots[data-rows="2"] .lb { white-space: normal; max-width: var(--spot-w); }
 #spots[data-rows="2"] { max-width: calc(var(--spot-top) * var(--spot-w) + (var(--spot-top) - 1) * 18px + 144px); margin: 0 auto; row-gap: 12px; }
 @media (max-height: 400px) {

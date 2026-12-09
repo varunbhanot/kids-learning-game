@@ -17,7 +17,8 @@ function safeStorage() {
 
 export function freshProgress() {
   // `woke` remembers which new rungs Mithu has already announced, so each is announced once.
-  return { version: VERSION, subjects: {}, stickers: [], sinceSticker: 0, woke: {} };
+  // `played` is seconds in each play spot on each day ({ [dayNumber]: { [spotId]: seconds } }), kept for two weeks.
+  return { version: VERSION, subjects: {}, stickers: [], sinceSticker: 0, woke: {}, played: {} };
 }
 
 const validShape = (data, version) =>
@@ -47,12 +48,12 @@ export function loadProgress(storage = safeStorage(), day = dayNumber()) {
     const raw = storage.getItem(KEY);
     if (raw !== null) {
       const data = JSON.parse(raw);
-      return validShape(data, VERSION) ? { woke: {}, ...data } : freshProgress();
+      return validShape(data, VERSION) ? { woke: {}, played: {}, ...data } : freshProgress();
     }
     const legacy = JSON.parse(storage.getItem(LEGACY_KEY));
     if (!validShape(legacy, 1)) return freshProgress();
     // The version 1 entry stays where it is, so nothing is lost if the new one is ever refused.
-    const moved = { woke: {}, ...migrateV1(legacy, day) };
+    const moved = { woke: {}, played: {}, ...migrateV1(legacy, day) };
     saveProgress(moved, storage);
     return moved;
   } catch {
@@ -94,4 +95,24 @@ export function countPrompt(progress) {
     return true;
   }
   return false;
+}
+
+const PLAYED_DAYS_KEPT = 14;
+const MAX_STRETCH = 5; // seconds one tick can add: a tablet left on a screen overnight does not count as play
+
+// Seconds spent in one play spot today. Callers tick every few seconds while a spot's screen is open.
+export function addPlayTime(progress, spotId, seconds, day = dayNumber()) {
+  const add = Math.min(Math.max(0, seconds), MAX_STRETCH);
+  if (!add) return;
+  progress.played ??= {};
+  const today = (progress.played[day] ??= {});
+  today[spotId] = (today[spotId] ?? 0) + add;
+  for (const d of Object.keys(progress.played)) if (Number(d) <= day - PLAYED_DAYS_KEPT) delete progress.played[d];
+}
+
+// Whole minutes in one spot over the last `days` days, today included.
+export function minutesPlayed(progress, spotId, day = dayNumber(), days = 7) {
+  let seconds = 0;
+  for (let d = day - days + 1; d <= day; d++) seconds += progress.played?.[d]?.[spotId] ?? 0;
+  return Math.round(seconds / 60);
 }

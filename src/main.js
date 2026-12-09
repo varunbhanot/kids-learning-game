@@ -13,7 +13,12 @@ import { pickNext, recordPrompt, choicesFor, daysRightCount, beginSession, grown
 import { islandGrowth } from './engine/garden.js';
 import { spotView } from './engine/overview.js';
 import { createRound, tap } from './engine/round.js';
-import { loadProgress, saveProgress, subjectOf, countPrompt, freshProgress, clearProgress } from './engine/progress.js';
+import { loadProgress, saveProgress, subjectOf, countPrompt, freshProgress, clearProgress, addPlayTime } from './engine/progress.js';
+import { SPOTS, openSpots, spotOfSubject, suggestSpot, spotById } from './engine/spots.js';
+import { learningMap } from './engine/learningmap.js';
+import { homeIdea, missionFor } from './engine/home.js';
+import { MISSION_LEAD } from './data/home.js';
+import { dayNumber } from './engine/adaptive.js';
 import { loadSettings, saveSettings } from './engine/settings.js';
 import { createWindDown, markPlaying, checkAtRoundEnd } from './engine/winddown.js';
 import { say, stopSpeaking, spoken, playedClips, canSpeak, findVoice, manifestReady } from './audio/voice.js';
@@ -31,6 +36,10 @@ import { GARDEN_RUNG_KINDS, gardenRungPrompt } from './activities/garden.js';
 import { RUNGS, rungsOf, rungByKind, rungOrder, rungOpen, rungVisible, openRungs, unannounced } from './engine/ladder.js';
 
 registerOffline();
+
+// The browser journey may open the planned spots (?hooks=1&open=story,art) to see the room they take on the island.
+const forcedOpen = new Set((new URLSearchParams(location.search).has('hooks') ? new URLSearchParams(location.search).get('open') ?? '' : '').split(',').filter(Boolean));
+const spots = SPOTS.map((s) => ({ ...s, open: s.open || forcedOpen.has(s.id) }));
 
 const $ = (id) => document.getElementById(id);
 const PETALS = ['#ffb3d9', '#c9b3ff', '#b3e6ff', '#ffe0a8', '#b9f0b0'];
@@ -111,6 +120,7 @@ function leave() {
   traceHandle = null;
   stopSpeaking();
   world.setTalking(false);
+  world.glowSpot(null);
   world.clearStage();
   hide('menu', 'trace', 'sticker', 'say', 'back', 'home', 'spots', 'wordbar', 'book', 'bookview');
 }
@@ -124,25 +134,42 @@ function showIsland() {
   world.flyTo('island');
   showGrowth({ delay: 1.2 });
   pointOutBloom(run);
-  $('spots').innerHTML = pick('Sound Garden', '🌸', 'spot-garden') + pick('Akshar Pond', '🪷', 'spot-pond') + pick('Counting Farm', '🐇', 'spot-farm');
-  $('spot-garden').onclick = () => goSpot('garden');
-  $('spot-pond').onclick = () => goSpot('pond');
-  $('spot-farm').onclick = () => goSpot('farm');
+  const open = openSpots(spots);
+  open.forEach((sp) => world.addPlace(sp));
+  $('spots').innerHTML = open.map((sp) => pick(sp.name, sp.icon, `spot-${sp.id}`)).join('');
+  open.forEach((sp) => { $(`spot-${sp.id}`).onclick = () => goSpot(sp.id); });
   layoutSpots();
   show('spots', 'book');
-  if (greeted) announceWoke();
+  if (greeted) islandTalk();
 }
+
+// Once a session Mithu names one spot and it glows; she still picks. A rung waking uses up that session's one
+// line, and so does a bloom she is pointed to, so she never hears two things at once on the island.
+let suggestedThisSession = false;
+async function suggestOnce() {
+  if (suggestedThisSession || screen !== 'island' || wind.asleep || (newBloom && !bloomPointedOut)) return;
+  const id = suggestSpot({ progress, settings, day: dayNumber(), spots });
+  if (!id) return;
+  suggestedThisSession = true;
+  suggestedSpot = id;
+  $(`spot-${id}`)?.classList.add('suggested');
+  world.glowSpot(id);
+  await talk([{ text: tx().suggest[id], lang: lang() }]);
+}
+let suggestedSpot = null; // read by the browser journey only
+const islandTalk = async () => { if (!(await announceWoke())) await suggestOnce(); };
 
 // When the next rung of a play spot opens, Mithu says so once on the island, one line for each spot that woke.
 // She does not send her anywhere: she still chooses where to play.
 async function announceWoke() {
-  if (screen !== 'island' || wind.asleep) return;
+  if (screen !== 'island' || wind.asleep) return false;
   const fresh = unannounced(ladderCtx());
-  if (!fresh.length) return;
+  if (!fresh.length) return false;
+  suggestedThisSession = true;
   fresh.forEach((r) => { progress.woke[r.kind] = true; });
   persist();
-  const spots = [...new Set(fresh.map((r) => r.spot))];
-  await talk(spots.map((spot) => ({ text: tx().woke[spot], lang: lang() })));
+  await talk([...new Set(fresh.map((r) => r.spot))].map((spot) => ({ text: tx().woke[spot], lang: lang() })));
+  return true;
 }
 
 const layoutSpots = () => applySpotRow($('spots'), $('spots').children.length, innerWidth, innerHeight);
@@ -159,6 +186,8 @@ function goSpot(name) {
   show('home');
   talk([{ text: tx().friendSleeping, lang: lang() }]);
 }
+// The spot a screen belongs to, for counting her time there ('' on the island and while asleep).
+const spotOfScreen = () => (screen === 'island' || screen === 'sleep' ? '' : screen.startsWith('activity:') ? activitySpot : screen);
 
 function gardenOpen() {
   return { blend: daysRightCount(phonics(), 2) >= BLEND_UNLOCK_STEADY && blendEligible().length >= 3 };
@@ -234,8 +263,8 @@ function rungDoors(spot) {
 }
 
 // ---- activities ---------------------------------------------------------
-function blendEligible() {
-  const met = new Set(phonics().introduced);
+function blendEligible(sub = phonics()) {
+  const met = new Set(sub.introduced);
   return BLEND_WORDS.filter((w) => [...w.word].every((l) => met.has(l))).map((w) => w.word);
 }
 
@@ -364,16 +393,25 @@ async function nextFarmPrompt(kind, id) {
 
 // What the grown-up corner shows per play spot; built from her saved progress, never drawn on her screens.
 const FARM_LABELS = { feed: 'counting', numeral: 'numerals', compare: 'more or less', add: 'adding', take: 'taking away', pattern: 'patterns', shape: 'shapes' };
-// A rung shows in the grown-up corner once she has begun it, so the lists stay short.
-const rungParts = (spot) => rungsOf(spot).filter((r) => progress.subjects[r.subject]).map((r) => ({ label: r.label.toLowerCase(), sub: progress.subjects[r.subject], order: rungOrder(r, ladderCtx()), show: String }));
-function grownUpOverview() {
-  const part = (label, name, order, show) => ({ label, sub: progress.subjects[name], order, show });
-  return [
-    { title: 'Sound Garden', view: spotView([part('sounds', 'phonics', order()), part('blend words', 'blend', blendEligible()), ...rungParts('garden')]) },
-    { title: 'Akshar Pond', view: spotView([part('aksharas', 'akshar', AKSHAR_ORDER), part('two-letter words', 'join', joinWords(progress).map((w) => w.word)), part('आ words', 'matra', matraWords(progress).map((w) => w.word)), ...rungParts('pond')]) },
-    { title: 'Counting Farm', view: spotView(Object.entries(FARM_LABELS).map(([kind, label]) => part(label, `farm:${kind}`, farmOrder(kind, settings.numberCap))).concat(rungParts('farm'))) },
-  ];
+// Every subject the corner reports on, with what the grown-up view needs; one list feeds both "What she knows"
+// (grouped by play spot) and the learning map (grouped by NEP goal).
+// Read-only: the corner is opened twice in a row (overview, then map), so nothing here may create a subject she has not played.
+function subjectParts() {
+  const part = (subject, label, order, show) => ({ subject, label, sub: progress.subjects[subject], order, show });
+  // Filter before building the order: ladderCtx() reads the Sound Garden subject and would create it for a save that never played.
+  const rungs = (spot) => rungsOf(spot).filter((r) => progress.subjects[r.subject]).map((r) => part(r.subject, r.label.toLowerCase(), rungOrder(r, ladderCtx()), String));
+  return {
+    garden: [part('phonics', 'sounds', order()), part('blend', 'blend words', blendEligible(progress.subjects.phonics ?? { introduced: [] })), ...rungs('garden')],
+    pond: [part('akshar', 'aksharas', AKSHAR_ORDER), part('join', 'two-letter words', joinWords(progress).map((w) => w.word)), part('matra', 'आ words', matraWords(progress).map((w) => w.word)), ...rungs('pond')],
+    farm: [...Object.entries(FARM_LABELS).map(([kind, label]) => part(`farm:${kind}`, label, farmOrder(kind, settings.numberCap))), ...rungs('farm')],
+  };
 }
+function grownUpOverview() {
+  const parts = subjectParts();
+  return openSpots(spots).filter((sp) => parts[sp.id]).map((sp) => ({ title: sp.name, view: spotView(parts[sp.id]) }));
+}
+const grownUpMap = () => learningMap({ parts: Object.values(subjectParts()).flat(), progress, day: dayNumber(), spots });
+const grownUpHome = () => ({ idea: homeIdea(progress, dayNumber(), spots).text, mission: missionFor(dayNumber()).en, spots: openSpots(spots) });
 
 const farmApi = { world, say: (parts) => talk(parts), succeed: (misses, lead) => succeed(misses, lead) };
 
@@ -509,16 +547,32 @@ function showSleep(speak = false) {
   $('sleep').innerHTML = '<div class="moon" role="img" aria-label="Goodnight">🌙</div><div class="moon">💤</div>';
   show('sleep');
   hide('spots', 'menu', 'home', 'back', 'say', 'book', 'bookview');
-  if (speak) talk(named('sunsetLead', 'sunsetTail', 'sunset'));
+  if (speak) talk([...named('sunsetLead', 'sunsetTail', 'sunset'), ...missionParts()]);
+}
+// The goodnight mission: one small thing for tonight, said after goodnight, never checked. The corner shows the same one.
+function missionParts() {
+  if (!settings.missions) return [];
+  const L = lang();
+  return [{ text: MISSION_LEAD[L], lang: L }, { text: missionFor(dayNumber())[L], lang: L }];
 }
 function wake() {
   beginSession();
   bloomPointedOut = false;
+  suggestedThisSession = false;
   wind.asleep = false;
   wind.startedAt = null;
   world.setNight(false);
   hide('sleep');
 }
+// Minutes in each play spot, for the learning map: a tick adds the seconds since the last one while a spot's screen
+// is open and the page is showing (addPlayTime caps one tick, so a tablet left on a screen adds almost nothing).
+let lastTick = Date.now();
+setInterval(() => {
+  const now = Date.now();
+  const spot = spotOfScreen();
+  if (spot && !wind.asleep && document.visibilityState !== 'hidden') { addPlayTime(progress, spot, (now - lastTick) / 1000, dayNumber()); persist(); }
+  lastTick = now;
+}, 2000);
 setInterval(() => {
   if (!busy && !wind.asleep && screen !== 'sleep' && checkAtRoundEnd(wind, settings.playMinutes)) sunset();
 }, 2000);
@@ -528,7 +582,7 @@ let greeted = false;
 function greetOnce() {
   if (greeted) return;
   greeted = true;
-  if (screen === 'island' && !wind.asleep) talk(named('helloLead', 'helloTail', 'hello')).then(announceWoke);
+  if (screen === 'island' && !wind.asleep) talk(named('helloLead', 'helloTail', 'hello')).then(islandTalk);
 }
 $('scene').addEventListener('pointerdown', (e) => {
   greetOnce();
@@ -552,7 +606,13 @@ $('grownup').onclick = () => {
     settings,
     progress,
     overview: grownUpOverview,
-    setSettings: (next) => { settings = { ...settings, ...next }; saveSettings(settings); },
+    learningMap: grownUpMap,
+    home: grownUpHome,
+    today: dayNumber,
+    setSettings: (next) => {
+      // A focus the grown-up has just chosen is worth one fresh line, even if Mithu already suggested a spot this session.
+      if ('focus' in next && next.focus !== settings.focus) { suggestedThisSession = false; suggestedSpot = null; }
+      settings = { ...settings, ...next }; saveSettings(settings); },
     wake: () => { wake(); },
     reset: () => { clearProgress(); Object.assign(progress, freshProgress()); world.clearStickers(); newBloom = false; showGrowth({ instant: true }); },
     onClose: async () => { await refreshClips(); if (wind.asleep) showSleep(); else showIsland(); },
@@ -567,10 +627,12 @@ Promise.all([document.fonts.load('700 40px Andika'), document.fonts.load('700 40
 if (new URLSearchParams(location.search).has('hooks')) {
   // Read-only view for the browser journey; no way to answer for her.
   window.__mithu = {
-    state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, kind: current?.kind ?? null, word: current?.wordBar ?? null, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [], pointedOut: pointedOutTimes, growth: islandGrowth(progress, { letters: order(), numberCap: settings.numberCap }), aksharIntroduced: progress.subjects.akshar?.introduced ?? [], farm: current?.view?.() ?? null, woke: { ...progress.woke } }),
+    state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, kind: current?.kind ?? null, word: current?.wordBar ?? null, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [], pointedOut: pointedOutTimes, growth: islandGrowth(progress, { letters: order(), numberCap: settings.numberCap }), aksharIntroduced: progress.subjects.akshar?.introduced ?? [], farm: current?.view?.() ?? null, woke: { ...progress.woke }, suggested: suggestedSpot, spotButtons: [...$('spots').children].map((b) => b.id), played: JSON.parse(JSON.stringify(progress.played ?? {})) }),
     openRungs: () => openRungs(ladderCtx()).map((r) => r.kind),
     card: (cardId) => world.cardScreen(cardId),
     cardIds: () => world.cardIds(),
+    spotScreen: (id) => world.spotScreen(id),
+    today: () => dayNumber(),
     cardReady: (id) => world.cardReady(id),
     cardsReady: () => (current?.round?.optionIds ?? []).every((id) => world.cardReady(id)),
     spoken: () => spoken().slice(),

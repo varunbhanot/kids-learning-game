@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { loadProgress, migrateV1, clearProgress, saveProgress, freshProgress, subjectOf, countPrompt, STICKER_EVERY } from '../src/engine/progress.js';
+import { loadProgress, migrateV1, clearProgress, saveProgress, freshProgress, subjectOf, countPrompt, STICKER_EVERY, addPlayTime, minutesPlayed } from '../src/engine/progress.js';
 import { recordPrompt } from '../src/engine/adaptive.js';
 import { createRound, tap } from '../src/engine/round.js';
 import { createWindDown, markPlaying, checkAtRoundEnd } from '../src/engine/winddown.js';
@@ -117,5 +117,36 @@ describe('moving a version 1 save to version 2', () => {
     clearProgress(store);
     expect(store.getItem('mithu.progress.v1')).toBeNull();
     expect(store.getItem('mithu.progress.v2')).toBeNull();
+  });
+});
+
+// Intent: approved plan KILG-47, island-frame: minutes played per spot for the learning map, kept two weeks, and an
+// older save loads with an empty record.
+describe('play time per spot', () => {
+  const DAY = 20_600;
+  it('adds seconds to the spot and day, and a long gap between ticks adds at most 5 seconds', () => {
+    const p = freshProgress();
+    addPlayTime(p, 'garden', 2, DAY);
+    addPlayTime(p, 'garden', 3600, DAY);
+    expect(p.played[DAY].garden).toBe(7);
+  });
+  it('counts whole minutes over the last 7 days only, and drops days older than two weeks', () => {
+    const p = freshProgress();
+    for (let i = 0; i < 24; i++) addPlayTime(p, 'pond', 5, DAY); // 120 s
+    for (let i = 0; i < 12; i++) addPlayTime(p, 'pond', 5, DAY - 6); // 60 s, still in the week
+    addPlayTime(p, 'pond', 5, DAY - 7);
+    expect(minutesPlayed(p, 'pond', DAY, 7)).toBe(3);
+    addPlayTime(p, 'pond', 5, DAY + 20);
+    expect(Object.keys(p.played).map(Number)).toEqual([DAY + 20]);
+  });
+  it('is saved with progress, and an older save without it loads with none', () => {
+    const store = memory();
+    const p = freshProgress();
+    addPlayTime(p, 'farm', 4, DAY);
+    saveProgress(p, store);
+    expect(loadProgress(store).played[DAY].farm).toBe(4);
+    const { played, ...old } = p;
+    store.setItem('mithu.progress.v2', JSON.stringify(old));
+    expect(loadProgress(store).played).toEqual({});
   });
 });
