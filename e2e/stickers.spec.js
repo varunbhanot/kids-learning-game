@@ -81,23 +81,29 @@ test('the 📖 button shows on the island only, and the old 48-sticker save is a
   await expect(page.locator('#bookview .tile')).toHaveCount(48);
 });
 
-// Intent: review of this change - a line stopped while its clip is still loading must not start over the newer line,
-// so two quick taps in the book say only the second sticker's name.
-test('two quick taps in the book say only the second name, even when the first clip is slow to load', async ({ page }) => {
-  await seed(page, ['🦄', '🐄']);
-  // Only the first tapped sticker's clip is slow, so the second tap lands while it is still loading however long the clicks take.
-  const slow = JSON.parse(readFileSync('public/voice/manifest.json', 'utf8')).clips[`en|${stickerName('🐄', 'en')}`];
-  await page.route(`**/voice/${slow}`, async (route) => {
-    await new Promise((r) => setTimeout(r, 8000));
-    await route.continue();
+test.describe('slow clip', () => {
+  // The offline worker answers requests before page.route sees them, so without this the clip would not be slowed.
+  test.use({ serviceWorkers: 'block' });
+
+  // Intent: review of this change - a line stopped while its clip is still loading must not start over the newer line,
+  // so two quick taps in the book say only the second sticker's name.
+  test('two quick taps in the book say only the second name, even when the first clip is slow to load', async ({ page }) => {
+    await seed(page, ['🦄', '🐄']);
+    // Only the first tapped sticker's clip is slow, so the second tap lands while it is still loading however long the clicks take.
+    const slow = JSON.parse(readFileSync('public/voice/manifest.json', 'utf8')).clips[`en|${stickerName('🐄', 'en')}`];
+    await page.route(`**/voice/${slow}`, async (route) => {
+      await new Promise((r) => setTimeout(r, 8000));
+      await route.continue();
+    });
+    await openGame(page);
+    await page.click('#book');
+    const before = await page.evaluate(() => window.__mithu.playedClips().length);
+    // dispatchEvent skips Playwright's wait for a stable tile, so the two taps are quick however busy the machine is
+    await page.locator('#bookview .tile').nth(0).dispatchEvent('click'); // newest first: 🐄
+    await page.locator('#bookview .tile').nth(1).dispatchEvent('click'); // 🦄
+    await expect.poll(() => page.evaluate(() => window.__mithu.playedClips())).toContain(`en|${stickerName('🦄', 'en')}`);
+    await page.waitForTimeout(9000);
+    const played = (await page.evaluate(() => window.__mithu.playedClips())).slice(before);
+    expect(played).not.toContain(`en|${stickerName('🐄', 'en')}`);
   });
-  await openGame(page);
-  await page.click('#book');
-  const before = await page.evaluate(() => window.__mithu.playedClips().length);
-  await page.locator('#bookview .tile').nth(0).click(); // newest first: 🐄
-  await page.locator('#bookview .tile').nth(1).click(); // 🦄
-  await expect.poll(() => page.evaluate(() => window.__mithu.playedClips())).toContain(`en|${stickerName('🦄', 'en')}`);
-  await page.waitForTimeout(9000);
-  const played = (await page.evaluate(() => window.__mithu.playedClips())).slice(before);
-  expect(played).not.toContain(`en|${stickerName('🐄', 'en')}`);
 });
