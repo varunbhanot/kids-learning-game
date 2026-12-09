@@ -4,6 +4,8 @@ import { cardTexture, emojiTexture, stickerTexture } from './textures.js';
 import { cardPx as choiceCardPx } from './layout.js';
 import { toon, outlined, cushion, softTree, softFlower, softBarn, dotTexture } from './soft.js';
 import { LOOK } from '../look.js';
+import { createGrowth } from './grow.js';
+import { PLACES } from '../engine/garden.js';
 
 const cutout = LOOK.sticker_look === 'cutout';
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.9, ...extra });
@@ -130,6 +132,9 @@ export function createWorld(canvas) {
   farm.scale.setScalar(0.75);
   scene.add(farm);
   spotHit('farm', SPOTS.farm.pos, 3);
+
+  // What she has learned: buds and blooms at the three play spots
+  const growth = createGrowth({ garden, pond, farm, tween: (d, step, done) => tween(d, step, done), counts: PLACES });
 
   // Mithu
   const mithu = buildUnicorn();
@@ -410,7 +415,7 @@ export function createWorld(canvas) {
   requestAnimationFrame(loop);
 
   return {
-    flyTo, showCards, addCards, moveCard, flyAway,
+    flyTo, setGrowth: growth.set, showCards, addCards, moveCard, flyAway,
     clearStage, wiggle, bloom, glow, addSticker, clearStickers, setNight, setTalking, cheer, pick,
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     cardScreen, cardIds, cardReady, get stickerCount() { return stickerGroup.children.length; },

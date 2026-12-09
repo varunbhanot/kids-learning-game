@@ -26,7 +26,7 @@ export function dayNumber(date = new Date()) {
   return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
 }
 
-export const newItem = () => ({ step: MEETING, seen: 0, right: 0, missed: 0, box: 0, due: 0, daysRight: 0, lastRightDay: null, confused: {} });
+export const newItem = () => ({ step: MEETING, seen: 0, right: 0, missed: 0, box: 0, due: 0, daysRight: 0, lastRightDay: null, confused: {}, grown: 0 });
 
 // One play session = one page load or one wake-up, and never spans two days (a tablet left open overnight
 // starts a new one); the due-item caps are per session and never saved.
@@ -63,6 +63,13 @@ export const knownCount = (subject) => subject.introduced.filter((id) => isKnown
 export const daysRightCount = (subject, days = 2) =>
   subject.introduced.filter((id) => (subject.items[id].daysRight ?? 0) >= days).length;
 const boxOf = (item) => item?.box ?? 0; // hand-made items in tests may lack the spaced fields
+
+// What the island draws for an item: nothing (0), a bud once she has got it (1, box 1 on) and a bloom once she
+// knows it (2, the known box). `grown` is the highest stage ever reached, so a later miss, which drops a box,
+// never takes a bud or bloom off the island. Saves from before the island have no `grown`; the box covers them.
+export const BUD = 1;
+export const BLOOM = 2;
+export const grownOf = (item) => Math.max(item?.grown ?? 0, boxOf(item) >= BOX_KNOWN ? BLOOM : boxOf(item) >= 1 ? BUD : 0);
 const isDue = (item, day) => boxOf(item) >= 1 && item.due <= day;
 
 function shuffle(list, rng) {
@@ -171,6 +178,7 @@ export function recordPrompt(subject, id, misses, order, { day = dayNumber(), wr
     }
     subject.missStreak += misses;
   }
+  item.grown = grownOf(item);
   subject.lastId = id;
   subject.completed += 1;
   return maybeIntroduce(subject, order);
