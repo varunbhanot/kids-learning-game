@@ -478,6 +478,8 @@ async function chooseSticker(id) {
 // Every saved sticker, newest first: no counts and no empty places. A tap wiggles it and Mithu names it.
 function openBook() {
   if (screen !== 'island' || wind.asleep) return;
+  // Island-only lines (a woke rung, a bloom's cheer) check for the island screen, so the book must not count as it.
+  screen = 'book';
   hide('spots', 'book');
   const tiles = progress.stickers.map((s, i) => ({ s, i })).reverse()
     .map(({ s, i }) => `<button class="tile" data-sticker="${s}" data-index="${i}" aria-label="${stickerName(s, 'en')}"><span class="em">${s}</span></button>`).join('');

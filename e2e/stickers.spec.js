@@ -3,12 +3,15 @@ import { test, expect } from './base.js';
 import { openGame, state, enterActivity, playOnePrompt } from './helpers.js';
 import { STICKERS, stickerName } from '../src/data/stickers.js';
 import { STRINGS } from '../src/data/strings.js';
+import { freshProgress, subjectOf } from '../src/engine/progress.js';
+import { pickNext, recordPrompt, dayNumber } from '../src/engine/adaptive.js';
+import { JOLLY_ORDER, BLEND_WORDS } from '../src/data/phonics.js';
 
 // Intent: approved plan kilg-plan-soft-look-and-stickers, Part 2 - the picker offers stickers she lacks and Mithu names the pick;
 // the 📖 book on the island holds every saved sticker, newest first, with no counts and no empty places, a tap wiggles and
 // names one, 🏝️ closes it; her old save carries over.
 const seed = (page, stickers, extra = {}) => page.addInitScript(([st, more]) => {
-  // A v1 save, as her tablet holds today: the game migrates it and saves v2.
+  // A version 1 save, so every journey here also covers the migration to version 2.
   localStorage.setItem('mithu.progress.v1', JSON.stringify({ version: 1, subjects: {}, stickers: st, sinceSticker: more.since ?? 0 }));
   if (more.language) localStorage.setItem('mithu.settings.v1', JSON.stringify({ language: more.language, playMinutes: 0 }));
 }, [stickers, extra]);
@@ -107,4 +110,36 @@ test.describe('slow clip', () => {
     const played = (await page.evaluate(() => window.__mithu.playedClips())).slice(before);
     expect(played).not.toContain(`en|${stickerName('🐄', 'en')}`);
   });
+});
+
+// Intent: review of this change - the island-only line "something new woke up" must not be said inside the book,
+// and is said once she is back on the island.
+test('a rung that woke is announced on the island, not inside the open book', async ({ page }) => {
+  const progress = freshProgress();
+  progress.stickers = ['🦄'];
+  const learn = (name, order) => {
+    const sub = subjectOf(progress, name, order);
+    let s = 5;
+    const rng = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
+    for (const day of [dayNumber() - 3, dayNumber() - 2]) {
+      const seen = new Set();
+      for (let i = 0; i < 6000 && !order.every((id) => seen.has(id) && sub.items[id]); i++) {
+        const { id } = pickNext(sub, rng, day);
+        recordPrompt(sub, id, 0, order, { day });
+        seen.add(id);
+      }
+    }
+  };
+  learn('phonics', JOLLY_ORDER);
+  learn('blend', BLEND_WORDS.map((w) => w.word));
+  await page.addInitScript((p) => { if (!localStorage.getItem('mithu.progress.v2')) localStorage.setItem('mithu.progress.v2', JSON.stringify(p)); }, progress);
+  await openGame(page);
+  const woke = STRINGS.en.woke.garden;
+  const spoken = () => page.evaluate(() => window.__mithu.spoken());
+  await page.mouse.click(600, 120); // the first touch starts the hello; the woke line follows it
+  await page.locator('#book').dispatchEvent('click');
+  await page.waitForTimeout(6000);
+  expect(await spoken()).not.toContain(woke);
+  await page.locator('#book-close').dispatchEvent('click');
+  await expect.poll(async () => (await spoken()).includes(woke)).toBe(true);
 });
