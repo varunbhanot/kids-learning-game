@@ -543,7 +543,7 @@ Promise.all([document.fonts.load('700 40px Andika'), document.fonts.load('700 40
 if (new URLSearchParams(location.search).has('hooks')) {
   // Read-only view for the browser journey; no way to answer for her.
   window.__mithu = {
-    state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, kind: current?.kind ?? null, word: current?.wordBar ?? null, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [], growth: islandGrowth(progress, { letters: order(), numberCap: settings.numberCap }), aksharIntroduced: progress.subjects.akshar?.introduced ?? [], farm: current?.view?.() ?? null, woke: { ...progress.woke } }),
+    state: () => ({ screen, busy, asleep: wind.asleep, target: current?.target ?? null, options: current?.round?.optionIds ?? null, misses: current?.round?.misses ?? 0, kind: current?.kind ?? null, word: current?.wordBar ?? null, stickers: progress.stickers.length, sinceSticker: progress.sinceSticker, locked: current?.locked ?? null, introduced: progress.subjects.phonics?.introduced ?? [], pointedOut: pointedOutTimes, growth: islandGrowth(progress, { letters: order(), numberCap: settings.numberCap }), aksharIntroduced: progress.subjects.akshar?.introduced ?? [], farm: current?.view?.() ?? null, woke: { ...progress.woke } }),
     openRungs: () => openRungs(ladderCtx()).map((r) => r.kind),
     card: (cardId) => world.cardScreen(cardId),
     cardIds: () => world.cardIds(),
