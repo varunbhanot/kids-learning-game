@@ -170,8 +170,11 @@ test('with Hindi picked, Mithu counts bananas in Hindi and uses the singular for
   await page.click('#farm-feed');
   await waitPrompt(page);
   await waitCards(page, ['b0', 'b1', 'bunny']); // fast stub speech ends before the bananas finish growing in
+  // A count said while the next banana is tapped is stopped, as for a child who taps faster than Mithu counts, so each count is awaited.
   await tapCard(page, 'b0');
+  await page.waitForFunction(() => window.__mithu.spoken().includes('एक'));
   await tapCard(page, 'b1');
+  await page.waitForFunction(() => window.__mithu.spoken().includes('दो'));
   await tapCard(page, 'bunny');
   await page.waitForFunction(() => window.__mithu.state().sinceSticker === 1);
   const said = await page.evaluate(() => window.__mithu.spoken());
