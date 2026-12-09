@@ -8,6 +8,7 @@ import { STRINGS } from '../src/data/strings.js';
 // the 📖 book on the island holds every saved sticker, newest first, with no counts and no empty places, a tap wiggles and
 // names one, 🏝️ closes it; her old save carries over.
 const seed = (page, stickers, extra = {}) => page.addInitScript(([st, more]) => {
+  // A v1 save, as her tablet holds today: the game migrates it and saves v2.
   localStorage.setItem('mithu.progress.v1', JSON.stringify({ version: 1, subjects: {}, stickers: st, sinceSticker: more.since ?? 0 }));
   if (more.language) localStorage.setItem('mithu.settings.v1', JSON.stringify({ language: more.language, playMinutes: 0 }));
 }, [stickers, extra]);
@@ -29,7 +30,7 @@ test('after five prompts the picker offers three stickers she lacks; the pick is
   await expect.poll(() => page.evaluate(() => window.__mithu.playedClips())).toContain(`en|${STRINGS.en.stickerPlaced}`);
   const played = await page.evaluate(() => window.__mithu.playedClips());
   expect(played.lastIndexOf(`en|${STRINGS.en.stickerPlaced}`)).toBe(played.lastIndexOf(`en|${stickerName(pick, 'en')}`) + 1);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mithu.progress.v1')).stickers.at(-1))).toBe(pick);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mithu.progress.v2')).stickers.at(-1))).toBe(pick);
 });
 
 test('a save that already holds all 96 still gets three to choose from', async ({ page }) => {
