@@ -58,6 +58,7 @@ test('twenty items got shows buds and some blooms, and the island is full when m
 
 test('most items grown fills the island and drawing stays cheap', async ({ page }) => {
   await openGame(page);
+  await page.waitForTimeout(2200); // a first frame has drawn by now; the count is per frame
   const empty = (await page.evaluate(() => window.__mithu.info())).calls;
   const p = save({ buds: 40, blooms: 60 });
   await page.goto('about:blank');
