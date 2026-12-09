@@ -56,6 +56,32 @@ export const BLEND_WORDS = [
   { word: 'mud', icon: '🟤' }, { word: 'jam', icon: '🍓' },
 ];
 
+// Class 1 reading rungs. Sources: NIPUN Bharat's Class 1 goals (read short words) and NCERT's Class 1 English book.
+// Each word is common, concrete, shown by an emoji, and free of brands, fear and meat.
+export const DIGRAPHS = [
+  { sound: 'sh', word: 'ship', icon: '🚢' }, { sound: 'ch', word: 'chair', icon: '🪑' },
+  { sound: 'th', word: 'thumb', icon: '👍' }, { sound: 'ng', word: 'ring', icon: '💍' },
+  { sound: 'ck', word: 'duck', icon: '🦆' }, { sound: 'qu', word: 'queen', icon: '👸' },
+  { sound: 'ee', word: 'tree', icon: '🌳' }, { sound: 'oo', word: 'moon', icon: '🌙' },
+  { sound: 'ai', word: 'rain', icon: '🌧️' }, { sound: 'oa', word: 'boat', icon: '⛵' },
+];
+export const DIGRAPH_WORDS = [
+  { word: 'ship', icon: '🚢' }, { word: 'fish', icon: '🐟' }, { word: 'chair', icon: '🪑' }, { word: 'chick', icon: '🐥' },
+  { word: 'thumb', icon: '👍' }, { word: 'bath', icon: '🛁' }, { word: 'ring', icon: '💍' }, { word: 'king', icon: '🤴' },
+  { word: 'duck', icon: '🦆' }, { word: 'sock', icon: '🧦' }, { word: 'queen', icon: '👸' }, { word: 'tree', icon: '🌳' },
+  { word: 'bee', icon: '🐝' }, { word: 'moon', icon: '🌙' }, { word: 'spoon', icon: '🥄' }, { word: 'rain', icon: '🌧️' },
+  { word: 'snail', icon: '🐌' }, { word: 'boat', icon: '⛵' }, { word: 'coat', icon: '🧥' },
+];
+export const TRICKY_WORDS = ['I', 'the', 'he', 'she', 'we', 'me', 'be', 'was', 'to', 'do', 'go', 'no'];
+// A phrase is shown as words and its picture is the two things in it.
+export const ENGLISH_PHRASES = [
+  { phrase: 'a cat on a bed', icon: '🐱🛏️' }, { phrase: 'a dog in a van', icon: '🐶🚐' },
+  { phrase: 'a hen in a nest', icon: '🐔🪺' }, { phrase: 'a fox on a log', icon: '🦊🪵' },
+  { phrase: 'a pig in mud', icon: '🐷🟤' }, { phrase: 'a bug on a leaf', icon: '🐛🍃' },
+  { phrase: 'a frog on a log', icon: '🐸🪵' }, { phrase: 'a duck in a boat', icon: '🦆⛵' },
+  { phrase: 'a cat in a hat', icon: '🐱🎩' }, { phrase: 'a bee on a flower', icon: '🐝🌸' },
+];
+
 // Stroke guides for tracing, lowercase, in a 0..1 box (y down). Hand-made
 // polylines; tracing accepts a finger path that comes near them.
 const arc = (cx, cy, rx, ry, a0, a1, n = 14) =>

@@ -25,9 +25,26 @@ function drawShape(g, kind, mid, size, turn) {
   g.restore();
 }
 
+// A ribbon (lying down) or a tower (standing) whose size is `len`, a fraction of the card, so the biggest is clear.
+function drawBar(g, { len, vertical }, size) {
+  const long = size * 0.62 * len;
+  const thick = size * 0.15;
+  const w = vertical ? thick : long;
+  const h = vertical ? long : thick;
+  const x = size / 2 - w / 2;
+  const y = vertical ? size * 0.78 - h : size / 2 - h / 2;
+  g.fillStyle = vertical ? '#c9b3ff' : '#ff8fb1';
+  g.strokeStyle = '#5b3a8c';
+  g.lineWidth = size * 0.02;
+  g.beginPath();
+  g.roundRect(x, y, w, h, thick / 2);
+  g.fill();
+  g.stroke();
+}
+
 // Cards are drawn with the browser's text engine so Devanagari matras join correctly.
 // `count` draws that many of `icon` in a grid; `shape` draws a turned shape; `bare` leaves out the flower.
-export function cardTexture({ text, icon, count, shape, bare = false, petal = '#ffb3d9', size = 256, font = LATIN }) {
+export function cardTexture({ text, icon, count, shape, bar, bare = false, petal = '#ffb3d9', size = 256, font = LATIN }) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d');
@@ -50,6 +67,8 @@ export function cardTexture({ text, icon, count, shape, bare = false, petal = '#
   g.fillStyle = '#5b3a8c';
   if (shape) {
     drawShape(g, shape.kind, mid, size, shape.turn);
+  } else if (bar) {
+    drawBar(g, bar, size);
   } else if (count) {
     const cols = count <= 4 ? 2 : 3;
     const rows = Math.ceil(count / cols);
@@ -60,7 +79,9 @@ export function cardTexture({ text, icon, count, shape, bare = false, petal = '#
       g.fillText(icon, mid + ((i % cols) - (inRow - 1) / 2) * cell, mid + (Math.floor(i / cols) - (rows - 1) / 2) * cell + cell * 0.04);
     }
   } else if (icon) {
-    g.font = `${size * (bare ? 0.8 : 0.4)}px ${EMOJI_FONT}`;
+    // Two pictures side by side (a phrase's cat and bed) are drawn smaller so both stay inside the card.
+    const pictures = (icon.match(/\p{Extended_Pictographic}/gu) ?? []).length;
+    g.font = `${size * (bare ? 0.8 : pictures > 1 ? 0.27 : 0.4)}px ${EMOJI_FONT}`;
     g.fillText(icon, mid, mid + size * 0.02);
   } else {
     g.font = `700 ${size * (String(text).length > 2 ? 0.32 : 0.42)}px ${font}`;

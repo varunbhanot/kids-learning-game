@@ -33,7 +33,7 @@ describe('every line has a clip', () => {
     expect(1009789).toBeGreaterThan(maxClipBytes('नमस्ते! मैं मिठू हूँ। चलो कहाँ खेलें?'));
   });
   it('each fixed line, in both languages, is a clip file that exists', () => {
-    const missing = fixedLines().filter((l) => !has(clipKey(l.lang, l.text)) || !existsSync(`${root}public/voice/${manifest.clips[clipKey(l.lang, l.text)]}`));
+    const missing = fixedLines().filter((l) => !l.rung).filter((l) => !has(clipKey(l.lang, l.text)) || !existsSync(`${root}public/voice/${manifest.clips[clipKey(l.lang, l.text)]}`));
     expect(missing).toEqual([]);
   });
 

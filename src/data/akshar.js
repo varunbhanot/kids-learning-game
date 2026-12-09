@@ -90,6 +90,39 @@ export const MATRA_WORDS = [
   w('ताला', 'taalaa', '🔒', ['त', 'ल', 'आ']), w('नाव', 'naav', '⛵', ['न', 'व', 'आ']),
 ];
 
+// Rungs after the first words. Sources: NCERT's Class 1 Hindi book (Rimjhim) and NIPUN Bharat's Class 1 goals
+// (read short words, then words with matras). `letters` are the consonants she must have met; every word is
+// common, concrete, shown by an emoji and free of brands, fear and meat.
+export const WORDS2 = [
+  w('वन', 'van', '🌲', ['व', 'न']), w('रस', 'ras', '🧃', ['र', 'स']), w('पर', 'par', '🪶', ['प', 'र']),
+  w('गज', 'gaj', '🐘', ['ग', 'ज']), w('जग', 'jag', '🫖', ['ज', 'ग']),
+];
+export const WORDS3 = [
+  w('कमल', 'kamal', '🪷', ['क', 'म', 'ल']), w('नमक', 'namak', '🧂', ['न', 'म', 'क']),
+  w('बतख', 'batakh', '🦆', ['ब', 'त', 'ख']), w('मटर', 'matar', '🫛', ['म', 'ट', 'र']),
+  w('कलम', 'kalam', '🖊️', ['क', 'ल', 'म']), w('शहर', 'shahar', '🏙️', ['श', 'ह', 'र']),
+];
+export const MATRA_SHORT_WORDS = [
+  w('किताब', 'kitaab', '📖', ['क', 'त', 'ब']), w('गिलास', 'gilaas', '🥛', ['ग', 'ल', 'स']),
+  w('नीला', 'neelaa', '🔵', ['न', 'ल']), w('तितली', 'titli', '🦋', ['त', 'ल']),
+  w('सूरज', 'sooraj', '☀️', ['स', 'र', 'ज']), w('फूल', 'phool', '🌼', ['फ', 'ल']),
+  w('भालू', 'bhaaloo', '🐻', ['भ', 'ल']), w('पुल', 'pul', '🌉', ['प', 'ल']),
+  w('गुलाब', 'gulaab', '🌹', ['ग', 'ल', 'ब']), w('झूला', 'jhoolaa', '🛝', ['झ', 'ल']),
+];
+export const MATRA_LONG_WORDS = [
+  w('केला', 'kelaa', '🍌', ['क', 'ल']), w('शेर', 'sher', '🦁', ['श', 'र']), w('बैल', 'bail', '🐂', ['ब', 'ल']),
+  w('मोर', 'mor', '🦚', ['म', 'र']), w('ढोल', 'dhol', '🥁', ['ढ', 'ल']), w('नौका', 'naukaa', '⛵', ['न', 'क']),
+  w('पतंग', 'patang', '🪁', ['प', 'त', 'ग']), w('चंदा', 'chandaa', '🌙', ['च', 'द']),
+  w('रोटी', 'roti', '🫓', ['र', 'ट']), w('बंदर', 'bandar', '🐒', ['ब', 'द', 'र']),
+];
+// Two-word phrases: the colour or taste comes with the picture of the thing.
+export const HINDI_PHRASES = [
+  w('लाल फल', 'laal phal', '🍎', ['ल', 'फ']), w('पीला केला', 'peelaa kelaa', '🍌', ['प', 'ल', 'क']),
+  w('हरा खीरा', 'haraa kheeraa', '🥒', ['ह', 'र', 'ख']), w('मीठा रस', 'meethaa ras', '🧃', ['म', 'ठ', 'र', 'स']),
+  w('लाल टमाटर', 'laal tamaatar', '🍅', ['ल', 'ट', 'म', 'र']), w('सफेद दूध', 'safed doodh', '🥛', ['स', 'फ', 'द', 'ध']),
+  w('नीला पानी', 'neelaa paani', '💧', ['न', 'ल', 'प']), w('पीला फूल', 'peelaa phool', '🌼', ['प', 'ल', 'फ']),
+];
+
 export const eligibleWords = (words, met) => words.filter((x) => x.letters.every((l) => met.has(l)));
 
 // Aksharas a Hindi voice says almost alike; a prompt never offers one as the other's distractor.
@@ -101,5 +134,5 @@ export function soundsAlike(a, b, hindiVoice) {
   return AKSHAR[a].r === AKSHAR[b].r;
 }
 
-// Syllables of a word made of consonants with an optional आ matra: जल -> ज, ल; राजा -> रा, जा.
-export const syllables = (word) => word.match(/[क-ह]ा?/g) ?? [];
+// Syllables of a word made of consonants with an optional matra or anusvara: जल -> ज, ल; राजा -> रा, जा; पतंग -> प, तं, ग.
+export const syllables = (word) => word.match(/[क-ह][\u093E-\u094C\u0902]?/g) ?? [];

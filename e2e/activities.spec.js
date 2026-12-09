@@ -11,6 +11,16 @@ function seedProgress(page, steady = 15) {
   return page.addInitScript((p) => localStorage.setItem('mithu.progress.v1', JSON.stringify(p)), progress);
 }
 
+// The same fifteen sounds as a version 2 save: `steady` of them got it today, each right on `days` different days.
+function seedDays(page, steady, days) {
+  const introduced = JOLLY_ORDER.slice(0, 15);
+  const items = Object.fromEntries(introduced.map((id, i) => [id, i < steady
+    ? { step: 2, seen: 4, right: 4, missed: 0, box: 1, due: 0, daysRight: days, lastRightDay: 0, confused: {} }
+    : { step: 1, seen: 4, right: 4, missed: 0, box: 0, due: 0, daysRight: 0, lastRightDay: null, confused: {} }]));
+  const progress = { version: 2, subjects: { phonics: { introduced, items, cycle: [], missStreak: 0, completed: 40, lastId: null } }, stickers: [], sinceSticker: 0 };
+  return page.addInitScript((p) => { if (!localStorage.getItem('mithu.progress.v2')) localStorage.setItem('mithu.progress.v2', JSON.stringify(p)); }, progress);
+}
+
 const goHome = async (page) => {
   await page.click('#home');
   await expect.poll(async () => (await state(page)).screen).toBe('island');
@@ -66,6 +76,19 @@ test('with 11 steady sounds out of 15 the blend train is still asleep', async ({
   await expect(page.locator('#act-blend')).toHaveClass(/asleep/);
 });
 
+// Source: KILG-40 Part 1: the doors count items right on two different days, not two lucky taps on one.
+test('12 sounds steady on one day only keep the blend train asleep; on two days it opens', async ({ page }) => {
+  await seedDays(page, 12, 1);
+  await openGame(page);
+  await page.click('#spot-garden');
+  await expect(page.locator('#act-blend')).toHaveClass(/asleep/);
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('mithu.progress.v2')); Object.values(p.subjects.phonics.items).forEach((i) => { if (i.step === 2) i.daysRight = 2; }); localStorage.setItem('mithu.progress.v2', JSON.stringify(p)); });
+  await page.reload();
+  await expect.poll(async () => (await state(page)).screen).toBe('island');
+  await page.click('#spot-garden');
+  await expect(page.locator('#act-blend')).not.toHaveClass(/asleep/);
+});
+
 test('with 12 steady sounds the blend train plays a prompt and Home leaves', async ({ page }) => {
   await seedProgress(page, 12);
   await openGame(page);
@@ -90,7 +113,7 @@ test('reset erases the panel counts and the stickers on the island', async ({ pa
   await page.click('#p-reset');
   await page.click('#p-reset');
   await expect(page.locator('[data-testid=parent-panel]')).toContainText('Stickers: 0');
-  await expect(page.locator('[data-testid=parent-panel]')).not.toContainText('Sounds met: s a t i p n');
+  await expect(page.locator('[data-testid="know-Sound Garden"]')).toContainText('Not played yet');
   await page.click('#p-save');
   expect((await state(page)).stickers).toBe(0);
   expect(await page.evaluate(() => window.__mithu.stickerSprites())).toBe(0);

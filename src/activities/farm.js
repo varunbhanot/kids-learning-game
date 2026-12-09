@@ -7,7 +7,8 @@ import { phrase, feedSay, thanksSay, sceneSay, pickScene } from '../data/variety
 import { FEED_SCENES, ADD_SCENES, TAKE_SCENES, THINGS, TAKERS } from '../data/scenes.js';
 import { topZone, TOP_BUTTONS, BOTTOM_MARGIN, MIN_TAP } from '../world/layout.js';
 import {
-  numberChoices, comparePrompt, addPrompt, takePrompt, patternPrompt, shapePrompt, MAX_GROUP,
+  numberChoices, comparePrompt, addPrompt, takePrompt, patternPrompt, shapePrompt, MAX_GROUP, LADDER_LIMIT,
+  neighbourPrompt, samePrompt, barPrompt, picturePrompt, tensPrompt, skipPrompt, SUM_LIMIT,
 } from '../engine/numeracy.js';
 
 export const FARM_MENU = [
@@ -115,6 +116,40 @@ const numeralCards = (ids) => ids.map((n, i) => ({ id: String(n), text: String(n
 const sayParts = (script) => script.flatMap((s) => s.say ?? []);
 const words = (n, lang) => numberWord(n, lang);
 
+// Adding: two groups appear one after the other, then she taps how many there are now.
+function addSum(sub, c, limit, key = pickTarget(sub, c.rng)) {
+  const q = addPrompt(key, c.rng, limit);
+  const scene = pickScene('add', ADD_SCENES, c.vrng);
+  const left = group(q.a, scene.icon, c, { cx: c.w * 0.27, maxW: c.w * 0.44, idPrefix: 'd' });
+  const right = group(q.b, scene.icon, c, { cx: c.w * 0.73, maxW: c.w * 0.44, idPrefix: 'e' });
+  const here = sceneSay(c.lang, 'here', scene, q.a);
+  const join = [...sceneSay(c.lang, 'join', scene, q.b), part(phrase(c.lang, 'nowAdd', c.vrng), c.lang)];
+  return roundSpec(key, String(q.answer), [...left, ...numeralCards(q.choices)], q.choices.map(String), [...here, ...join], [
+    { say: here }, { add: right }, { say: join },
+  ]);
+}
+
+// Taking away: some fly off, then she taps how many are left.
+function takeAway(sub, c, limit, key = pickTarget(sub, c.rng)) {
+  const q = takePrompt(key, c.rng, limit);
+  const scene = pickScene('take', TAKE_SCENES, c.vrng);
+  const birds = group(q.a, scene.icon, c, { cx: c.w / 2, maxW: c.w * 0.9, idPrefix: 'v' });
+  const here = sceneSay(c.lang, 'here', scene, q.a);
+  const go = sceneSay(c.lang, 'go', scene, q.b);
+  const left = [part(phrase(c.lang, 'nowTake', c.vrng), c.lang)];
+  const flying = birds.slice(q.a - q.b).map((b) => b.id);
+  return roundSpec(key, String(q.answer), [...birds, ...numeralCards(q.choices)], q.choices.map(String), [...here, ...go, ...left], [
+    { say: here }, { say: go }, { away: flying }, { say: left },
+  ]);
+}
+
+// Numbers said aloud for a sequence: in English the question leads, in Hindi it follows ("सात से पहले ...").
+const numberSay = (c, lead, nums) => {
+  const said = nums.flatMap((n, i) => (i ? [part(c.T.and, c.lang), part(words(n, c.lang), c.lang)] : [part(words(n, c.lang), c.lang)]));
+  return c.lang === 'en' ? [part(lead, c.lang), ...said] : [...said, part(lead, c.lang)];
+};
+const BAR_ASK = { long: 'longAsk', short: 'shortAsk', tall: 'tallAsk', low: 'lowAsk' };
+
 const builders = {
   feed(sub, c) {
     const n = pickTarget(sub, c.rng, (x) => x <= Math.min(c.cap, MAX_GROUP) && feedLayout(x, c.w, c.h));
@@ -172,31 +207,13 @@ const builders = {
     return roundSpec(larger, q.target, cards, ['left', 'right'], ask);
   },
 
-  add(sub, c) {
-    const key = pickTarget(sub, c.rng);
-    const q = addPrompt(key, c.rng);
-    const scene = pickScene('add', ADD_SCENES, c.vrng);
-    const left = group(q.a, scene.icon, c, { cx: c.w * 0.27, maxW: c.w * 0.44, idPrefix: 'd' });
-    const right = group(q.b, scene.icon, c, { cx: c.w * 0.73, maxW: c.w * 0.44, idPrefix: 'e' });
-    const here = sceneSay(c.lang, 'here', scene, q.a);
-    const join = [...sceneSay(c.lang, 'join', scene, q.b), part(phrase(c.lang, 'nowAdd', c.vrng), c.lang)];
-    return roundSpec(key, String(q.answer), [...left, ...numeralCards(q.choices)], q.choices.map(String), [...here, ...join], [
-      { say: here }, { add: right }, { say: join },
-    ]);
-  },
+  add: (sub, c) => addSum(sub, c, SUM_LIMIT),
+  take: (sub, c) => takeAway(sub, c, SUM_LIMIT),
 
-  take(sub, c) {
+  // Within 20 the same two games return with bigger groups; the first ten sit as a ten-frame (rows of 5).
+  addten(sub, c) {
     const key = pickTarget(sub, c.rng);
-    const q = takePrompt(key, c.rng);
-    const scene = pickScene('take', TAKE_SCENES, c.vrng);
-    const birds = group(q.a, scene.icon, c, { cx: c.w / 2, maxW: c.w * 0.9, idPrefix: 'v' });
-    const here = sceneSay(c.lang, 'here', scene, q.a);
-    const go = sceneSay(c.lang, 'go', scene, q.b);
-    const left = [part(phrase(c.lang, 'nowTake', c.vrng), c.lang)];
-    const flying = birds.slice(q.a - q.b).map((b) => b.id);
-    return roundSpec(key, String(q.answer), [...birds, ...numeralCards(q.choices)], q.choices.map(String), [...here, ...go, ...left], [
-      { say: here }, { say: go }, { away: flying }, { say: left },
-    ]);
+    return key.includes('+') ? addSum(sub, c, LADDER_LIMIT, key) : takeAway(sub, c, LADDER_LIMIT, key);
   },
 
   pattern(sub, c) {
@@ -253,6 +270,60 @@ const builders = {
         return api.say(say);
       },
     };
+  },
+
+  // Before, after and between up to 20: the numbers show on the word bar with a ? where the answer goes.
+  neighbours(sub, c) {
+    const key = pickTarget(sub, c.rng);
+    const q = neighbourPrompt(key, c.rng);
+    const lead = phrase(c.lang, { before: 'nbBefore', after: 'nbAfter', between: 'nbBetween' }[q.ask], c.vrng);
+    const ask = numberSay(c, lead, q.ask === 'between' ? [q.at - 1, q.at + 1] : [q.at]);
+    return { ...roundSpec(key, String(q.answer), numeralCards(q.choices), q.choices.map(String), ask), wordBar: q.shown.join('   ') };
+  },
+
+  // The same number as the group above, among three groups.
+  same(sub, c) {
+    const n = pickTarget(sub, c.rng);
+    const q = samePrompt(n, c.rng);
+    const top = pickScene('same', THINGS, c.vrng).icon;
+    const below = THINGS.find((t) => t.icon !== top).icon;
+    const cards = q.counts.map((k, i) => ({ id: `n${k}`, icon: below, count: k, petal: PETALS[i % PETALS.length] }));
+    const ask = [part(phrase(c.lang, 'sameAsk', c.vrng), c.lang)];
+    return roundSpec(n, `n${n}`, [...group(n, top, c, { cx: c.w / 2, maxW: c.w * 0.9 }), ...cards], q.counts.map((k) => `n${k}`), ask);
+  },
+
+  // Longer, shorter, taller and lower: three ribbons or towers whose sizes differ clearly.
+  length(sub, c) {
+    const kind = pickTarget(sub, c.rng);
+    const q = barPrompt(kind, c.rng);
+    const cards = q.bars.map((b, i) => ({ id: b.id, bar: { len: b.len, vertical: q.vertical }, petal: PETALS[(i * 2) % PETALS.length] }));
+    return roundSpec(kind, q.answer, cards, q.bars.map((b) => b.id), [part(phrase(c.lang, BAR_ASK[kind], c.vrng), c.lang)]);
+  },
+
+  // A shape inside everyday pictures: tap the picture that looks like the shape.
+  picture(sub, c) {
+    const kind = pickTarget(sub, c.rng);
+    const q = picturePrompt(kind, c.rng);
+    const cards = q.choices.map((icon, i) => ({ id: icon, icon, petal: PETALS[i % PETALS.length] }));
+    return roundSpec(kind, q.answer, cards, q.choices, [part(phrase(c.lang, 'shapeFind', c.vrng, c.T.farm.shapeNames[kind]), c.lang)]);
+  },
+
+  // Tens and ones to 99: bundles of ten beside single ones.
+  tens(sub, c) {
+    const n = pickTarget(sub, c.rng);
+    const q = tensPrompt(n, c.rng);
+    const scene = pickScene('count', THINGS, c.vrng);
+    const bundles = group(q.tens, '🔟', c, { cx: c.w * 0.27, maxW: c.w * 0.44, idPrefix: 't' });
+    const ones = group(q.ones, scene.icon, c, { cx: c.w * 0.73, maxW: c.w * 0.44, idPrefix: 'o' });
+    return roundSpec(n, String(n), [...bundles, ...ones, ...numeralCards(q.choices)], q.choices.map(String), [part(phrase(c.lang, 'tensAsk', c.vrng), c.lang)]);
+  },
+
+  // Counting in 2s, 5s and 10s: the jumps so far are said and shown; she taps the next one.
+  skip(sub, c) {
+    const key = pickTarget(sub, c.rng);
+    const q = skipPrompt(key, c.rng);
+    const ask = [part(phrase(c.lang, 'skipLead', c.vrng), c.lang), ...q.shown.map((n) => part(words(n, c.lang), c.lang)), part(phrase(c.lang, 'skipTail', c.vrng), c.lang)];
+    return { ...roundSpec(key, String(q.answer), numeralCards(q.choices), q.choices.map(String), ask), wordBar: [...q.shown, '?'].join('   ') };
   },
 };
 

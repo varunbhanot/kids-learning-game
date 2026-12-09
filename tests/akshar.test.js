@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { SWAR, CONJUNCTS, VYANJAN_ORDER, AKSHAR_ORDER, AKSHAR, AKSHAR_WORDS, JOIN_WORDS, MATRA_WORDS, eligibleWords, soundsAlike } from '../src/data/akshar.js';
 import { AKSHAR_STROKES } from '../src/data/akshar-strokes.js';
 import { guidePoints, isTraced, coverage } from '../src/activities/trace.js';
-import { createSubject, recordPrompt, STEADY } from '../src/engine/adaptive.js';
+import { createSubject, recordPrompt, STEADY, newItem } from '../src/engine/adaptive.js';
 import { pondPrompt, pondOpen, syllables, romanSyllable, JOIN_UNLOCK_STEADY } from '../src/activities/pond.js';
 
 // Intent: approved piece B - 13 swar, then 33 vyanjan plus क्ष त्र ज्ञ श्र; every akshar has a word and a picture.
@@ -128,8 +128,9 @@ describe('tracing akshar (approved piece B: top line drawn last)', () => {
 const steadyIds = (ids, steady) => {
   const s = createSubject(ids);
   s.introduced = ids.slice();
-  for (const id of ids) s.items[id] ??= { step: 0, seen: 0, right: 0, missed: 0 };
-  ids.slice(0, steady).forEach((id) => { s.items[id].step = STEADY; });
+  for (const id of ids) s.items[id] ??= newItem();
+  // steady on two different days: what opens a gate
+  ids.slice(0, steady).forEach((id) => { Object.assign(s.items[id], { step: STEADY, box: 1, due: 1, daysRight: 2 }); });
   return s;
 };
 const lcg = (seed = 3) => () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
@@ -227,6 +228,14 @@ describe('what wakes up in the pond', () => {
     expect(JOIN_UNLOCK_STEADY).toBe(12);
     expect(pondOpen(met(withWords, 11)).join).toBe(false);
     expect(pondOpen(met(withWords, 12)).join).toBe(true);
+  });
+  // Source: KILG-40 Part 1: gates count items right on two different days, not two lucky taps on one.
+  it('twelve aksharas steady on one day only do not open the words; a second day does', () => {
+    const one = met(withWords, 12);
+    Object.values(one.subjects.akshar.items).forEach((i) => { if (i.step === STEADY) i.daysRight = 1; });
+    expect(pondOpen(one).join).toBe(false);
+    Object.values(one.subjects.akshar.items).forEach((i) => { if (i.step === STEADY) i.daysRight = 2; });
+    expect(pondOpen(one).join).toBe(true);
   });
   it('two-letter words sleep until three of them can be made from met letters', () => {
     expect(pondOpen(met(AKSHAR_ORDER.slice(0, 15), 15)).join).toBe(false);

@@ -31,6 +31,20 @@ export const PHRASES = {
     joinTail: ['Which one is it?', 'Can you find it?', 'Which picture is it?'],
     matraAsk: ['Which picture is', 'Can you find the picture of', 'Tap the picture of'],
     pondTraceAsk: ['Let us draw this letter together. Follow the dots with your finger. The line on top comes last.', 'Time to draw! Trace this letter with your finger. Draw the line on top last.', 'Let us make this letter. Slide your finger along the dots, and finish with the line on top.'],
+    readAsk: ['Read the word. Which picture is it?', 'Can you read this word? Find its picture.', 'Look at the word. Tap the picture that matches.'],
+    wordAsk: ['Can you find the word', 'Tap the word', 'Where is the word'],
+    nbBefore: ['What number comes before', 'Which number is just before', 'Tap the number that comes before'],
+    nbAfter: ['What number comes after', 'Which number is just after', 'Tap the number that comes after'],
+    nbBetween: ['What number is between', 'Which number hides between', 'Tap the number that is between'],
+    sameAsk: ['Find the group that has the same number.', 'Which group matches? Tap the same number.', 'Tap the group with just as many.'],
+    longAsk: ['Which ribbon is longer?', 'Tap the longer ribbon.', 'Which one is longer? Tap it.'],
+    shortAsk: ['Which ribbon is shorter?', 'Tap the shorter ribbon.', 'Which one is shorter? Tap it.'],
+    tallAsk: ['Which tower is taller?', 'Tap the taller tower.', 'Which one is taller? Tap it.'],
+    lowAsk: ['Which tower is shorter?', 'Tap the shorter tower.', 'Which tower is the lowest? Tap it.'],
+    shapeFind: ['Which one is shaped like a {x}?', 'Tap the picture that looks like a {x}.', 'Can you find the {x} in these pictures?'],
+    tensAsk: ['Each bundle is ten. How many in all?', 'Count the bundles of ten and the ones. How many?', 'Tens and ones! How many altogether?'],
+    skipLead: ['Let us count in jumps.', 'Count with me, jumping ahead.', 'Hop along the numbers with me.'],
+    skipTail: ['What number comes next?', 'Which number is next? Tap it.', 'What comes next in the jumps?'],
   },
   hi: {
     popAsk: ['कौन सा फूल कहता है', 'वह फूल ढूँढो जो कहता है', 'उस फूल को छुओ जो कहता है'],
@@ -56,11 +70,29 @@ export const PHRASES = {
     joinTail: ['कौन सा चित्र है?', 'यह कौन सा चित्र है?', 'किस चित्र का नाम है?'],
     matraAsk: ['चलो पढ़ें।', 'आओ, इसे पढ़ें।', 'इसे पढ़कर देखो।'],
     pondTraceAsk: ['चलो यह अक्षर बनाएँ। बिंदुओं के साथ उँगली चलाओ। ऊपर की लाइन सबसे आख़िर में।', 'चलो लिखें! इस अक्षर पर उँगली फिराओ। ऊपर की लाइन आख़िर में खींचो।', 'आओ इस अक्षर को बनाएँ। बिंदुओं पर उँगली सरकाओ, और ऊपर की लाइन सबसे आख़िर में खींचो।'],
+    readAsk: ['शब्द पढ़ो। कौन सा चित्र है?', 'क्या तुम यह शब्द पढ़ सकते हो? उसका चित्र ढूँढो।', 'शब्द को देखो। जो चित्र मेल खाता है उसे छुओ।'],
+    wordAsk: ['क्या तुम यह शब्द ढूँढ सकते हो', 'इस शब्द को छुओ', 'यह शब्द कहाँ है'],
+    nbBefore: ['से पहले कौन सी संख्या आती है?', 'से ठीक पहले कौन सी संख्या है?', 'से पहले वाली संख्या को छुओ।'],
+    nbAfter: ['के बाद कौन सी संख्या आती है?', 'के ठीक बाद कौन सी संख्या है?', 'के बाद वाली संख्या को छुओ।'],
+    nbBetween: ['के बीच कौन सी संख्या है?', 'के बीच में कौन सी संख्या छिपी है?', 'के बीच वाली संख्या को छुओ।'],
+    sameAsk: ['वह समूह ढूँढो जिसमें उतने ही हैं।', 'कौन सा समूह मेल खाता है? उतने ही वाला छुओ।', 'जितने ऊपर हैं, उतने वाले समूह को छुओ।'],
+    longAsk: ['कौन सा फीता ज़्यादा लंबा है?', 'ज़्यादा लंबे फीते को छुओ।', 'कौन सा ज़्यादा लंबा है? उसे छुओ।'],
+    shortAsk: ['कौन सा फीता ज़्यादा छोटा है?', 'ज़्यादा छोटे फीते को छुओ।', 'कौन सा ज़्यादा छोटा है? उसे छुओ।'],
+    tallAsk: ['कौन सा मीनार ज़्यादा ऊँचा है?', 'ज़्यादा ऊँचे मीनार को छुओ।', 'कौन सा ज़्यादा ऊँचा है? उसे छुओ।'],
+    lowAsk: ['कौन सा मीनार ज़्यादा नीचा है?', 'ज़्यादा नीचे मीनार को छुओ।', 'कौन सा सबसे नीचा है? उसे छुओ।'],
+    shapeFind: ['कौन सी चीज़ {x} जैसी है?', 'वह चित्र छुओ जो {x} जैसा दिखता है।', 'क्या तुम इन चित्रों में {x} ढूँढ सकते हो?'],
+    tensAsk: ['हर गुच्छे में दस हैं। सब मिलाकर कितने हैं?', 'दस के गुच्छे और इकाइयाँ गिनो। कितने हैं?', 'दहाई और इकाई! कुल कितने हैं?'],
+    skipLead: ['चलो कूद-कूद कर गिनें।', 'मेरे साथ गिनो, आगे कूदते हुए।', 'मेरे साथ संख्याओं पर कूदो।'],
+    skipTail: ['अगली संख्या कौन सी है?', 'अगली संख्या कौन सी आएगी? उसे छुओ।', 'कूदने में आगे क्या आएगा?'],
   },
 };
 
 // The words with a {x} gap, for the lines list.
-export const GAPPED = new Set(['findNumber', 'shape']);
+export const GAPPED = new Set(['findNumber', 'shape', 'shapeFind']);
+// The phrasings the skill ladder added; their clips are listed apart (see audio/lines.js).
+export const LADDER_PHRASE_KEYS = new Set(['readAsk', 'wordAsk', 'nbBefore', 'nbAfter', 'nbBetween', 'sameAsk', 'longAsk', 'shortAsk', 'tallAsk', 'lowAsk', 'shapeFind', 'tensAsk', 'skipLead', 'skipTail']);
+// Phrasings whose gap is a shape's name, not a number.
+export const SHAPE_GAPPED = new Set(['shape', 'shapeFind']);
 
 const fill = (text, x) => (x === undefined ? text : text.replace('{x}', x));
 

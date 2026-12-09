@@ -14,8 +14,8 @@ only after the earlier ones are steady, so numbers past 20 come late.
 
 Akshar Pond teaches the 13 स्वर, then the 33 व्यंजन and क्ष त्र ज्ञ श्र. She can catch a letter, find the
 picture that starts with a letter (कमल for क), trace it (top line last), join letters into two-letter words
-(जल, घर, नल, फल, कप, बस; they wake after 12 steady aksharas) and read आ matra words (राजा, गाना, पापा; they wake
-after 4 steady two-letter words). Mithu speaks Hindi on every device, from her own clips.
+(जल, घर, नल, फल, कप, बस; they wake after 12 aksharas are right on two different days) and read आ matra words (राजा, गाना, पापा; they wake
+after 4 two-letter words are right on two different days). Mithu speaks Hindi on every device, from her own clips.
 
 ```
 npm install
@@ -33,6 +33,29 @@ answered. She chooses where to play. Play winds down gently at the length a pare
 or off). Practice adapts out of sight: 7 of 10 prompts are things she knows, and a new letter joins when 4 of
 5 current ones are steady. Nothing leaves the device.
 
+An item counts as **known** only after first-try right answers on 4 different days spanning at least 11 days: the day
+she gets it (two in a row), the next day, 3 days later, a week later. Each right answer on or after the day an item
+is due moves it up one box; a miss moves it down one, never below "got it today". Known items return every 3 to 4
+weeks. Practice asks what is due today first (at most 20 different items a session), then what she is still
+learning (new, getting it and got it today); an item in the 3-day, week or known box that is not due comes at most
+once a session, and only when nothing else is left. Harder games (Blend train, joining letters, आ
+words) open when enough items have been right on two different days. Days come from the tablet's own date. Progress is
+saved as version 2 (`mithu.progress.v2`); a version 1 save moves over on first load (steady becomes "asked next day"
+and due today, getting it and meeting become new), the old entry stays in place, and stickers carry over. The
+grown-up corner lists per play spot what is Known, Learning, Next up and Often mixed up; the child never sees it.
+
+### Rungs that wake up
+
+Each play spot has a ladder of further rungs (`src/engine/ladder.js`): Sound Garden reads a word, then sh/ch/th
+sounds, words with them, tricky words and phrases; Akshar Pond goes to 2- and 3-letter words, short then long matras
+and phrases; Counting Farm adds before/after/between, same groups, longer/shorter/taller, finding a shape,
+add and take away within 20, tens and ones to 99, and counting in 2s, 5s and 10s. A rung opens when 12 items of the
+rung before it (all of them, if there are fewer) have been right on two different days. An open rung shows as a
+🌱 door in its play spot's menu, and Mithu says once on the island that something new woke up (`progress.woke`
+remembers which). Each word list names its source in `src/data/phonics.js` and `src/data/akshar.js`; the new
+lines are listed by `rungLines()` in `src/audio/lines.js` and play in the device voice until `npm run voices`
+makes their clips.
+
 ## Publishing and installing
 
 `.github/workflows/pages.yml` publishes `dist/` to GitHub Pages on every push to `main`, after the unit tests and
@@ -45,10 +68,10 @@ loads the newest publish, and the cache is replaced behind it; offline it opens 
 
 ## Layout
 
-- `src/engine/` adaptive practice, farm prompt generators (`numeracy.js`), round, progress store, settings, wind-down (pure, unit tested; shared by the play spots)
+- `src/engine/` adaptive practice and spaced boxes, grown-up view (`overview.js`), farm prompt generators (`numeracy.js`), rung opening (`ladder.js`), round, progress store, settings, wind-down (pure, unit tested; shared by the play spots)
 - `src/data/` phonics and akshar content, tracing strokes and Mithu's words (English and Hindi)
 - `src/world/` three.js island, unicorn guide and choice cards
-- `src/activities/` finger tracing, the Akshar Pond prompts (`pond.js`) and the Counting Farm prompts (`farm.js`)
+- `src/activities/` finger tracing, the Akshar Pond prompts (`pond.js`), the Sound Garden rungs (`garden.js`) and the Counting Farm prompts (`farm.js`)
 - `src/audio/` Mithu's voice clips and device voices (`voice.js`), the list of every line she says (`lines.js`) and parent-recorded sounds (`clips.js`, IndexedDB)
 - `scripts/make-voices.mjs` makes the voice clips; `public/voice/` holds them and their manifest
 - `src/ui/parent.js` the grown-up corner (gate, settings, recorder, reset)
