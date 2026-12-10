@@ -9,6 +9,7 @@ import { RUNGS } from './ladder.js';
 import { FARM_KINDS } from './numeracy.js';
 import { SUBJECT_NEP } from '../data/nep.js';
 import { WOODS_KINDS, WOODS_KIND_NAMES, WOODS_LANGS, woodsSubject } from '../data/woods.js';
+import { RAINBOW_SUBJECTS, RAINBOW_TAGS, RED_GREEN } from '../data/rainbow.js';
 
 const rungSubjects = (spot) => RUNGS.filter((r) => r.spot === spot).map((r) => r.subject);
 const unique = (list) => [...new Set(list)];
@@ -24,7 +25,8 @@ export const SPOTS = [
   // The four spots the grown-up chose for NEP's other goals. Each opens when its own part merges: it sets
   // `open: true`, lists its subjects with their tags and adds its activity.
   { id: 'story', name: 'Story Nest', icon: '🦉', open: false, place: { x: 0, z: -3.2, radius: 1.5 }, subjects: [], tags: {} },
-  { id: 'rainbow', name: 'Rainbow Hill', icon: '🌈', open: false, place: { x: 0, z: -6.3, radius: 1.5 }, subjects: [], tags: {} },
+  // Rainbow Hill tracks each skill apart in each language (rainbow:name:en, rainbow:name:hi and so on).
+  { id: 'rainbow', name: 'Rainbow Hill', icon: '🌈', open: true, place: { x: 0, z: -6.3, radius: 1.5 }, subjects: RAINBOW_SUBJECTS, tags: RAINBOW_TAGS, redGreen: RED_GREEN },
   { id: 'woods', name: 'Wonder Woods', icon: '🌳', open: true, place: { x: -5.8, z: -4.6, radius: 2 }, subjects: woodsSubjects, tags: woodsTags },
   { id: 'art', name: 'Art and Music corner', icon: '🎨', open: false, place: { x: 5.8, z: -4.6, radius: 2 }, subjects: [], tags: {} },
 ];

@@ -45,9 +45,9 @@ async function expectLabelsApart(page) {
   expect(rowTops.length, `circle tops ${tops}`).toBe(expectedRows);
 }
 
-test('a new island shows the three spots she knows and Wonder Woods, and none of the other planned ones', async ({ page }) => {
+test('a new island shows the three spots she knows, Rainbow Hill and Wonder Woods, and none of the other planned ones', async ({ page }) => {
   await openGame(page);
-  expect((await state(page)).spotButtons).toEqual(['spot-garden', 'spot-pond', 'spot-farm', 'spot-woods']);
+  expect((await state(page)).spotButtons).toEqual(['spot-garden', 'spot-pond', 'spot-farm', 'spot-rainbow', 'spot-woods']);
   await shot(page, 'island-3');
 });
 
@@ -69,7 +69,7 @@ test('with the planned spots open the island has seven buttons in one row on a w
     const at = await page.evaluate((x) => window.__mithu.spotScreen(x), id);
     await page.mouse.click(at.x, at.y);
     await expect.poll(async () => (await state(page)).screen).toBe(id);
-    await expect.poll(async () => (await page.evaluate(() => window.__mithu.spoken())).join(' ')).toContain(id === 'woods' ? STRINGS.en.woodsWelcome : STRINGS.en.friendSleeping);
+    await expect.poll(async () => (await page.evaluate(() => window.__mithu.spoken())).join(' ')).toContain(id === 'woods' ? STRINGS.en.woodsWelcome : id === 'rainbow' ? STRINGS.en.rainbow.welcome : STRINGS.en.friendSleeping);
     await page.click('#home');
     await expect.poll(async () => (await state(page)).screen).toBe('island');
   }
@@ -116,7 +116,7 @@ test('seven buttons make two rows on a phone-wide screen, none under 72 px and n
 test('Mithu suggests the spot with the most skills due, once a session, and it glows; she still picks', async ({ page }) => {
   await seed(page, dueSave([['akshar', AKSHAR_ORDER, 6], ['phonics', JOLLY_ORDER, 2]]));
   await openGame(page);
-  await page.mouse.click(600, 300); // the first tap starts Mithu's greeting
+  await page.mouse.click(1000, 150); // the first tap starts Mithu's greeting
   await expect.poll(async () => (await state(page)).suggested).toBe('pond');
   await expect(page.locator('#spot-pond')).toHaveClass(/suggested/);
   await expect(page.locator('#spot-garden')).not.toHaveClass(/suggested/);
@@ -135,7 +135,7 @@ test('Mithu suggests the spot with the most skills due, once a session, and it g
 
 test('a new tablet with nothing due gets no suggestion', async ({ page }) => {
   await openGame(page);
-  await page.mouse.click(600, 300);
+  await page.mouse.click(1000, 150);
   await page.waitForTimeout(1500);
   expect((await state(page)).suggested).toBeNull();
   await expect(page.locator('#spots .suggested')).toHaveCount(0);
@@ -144,7 +144,7 @@ test('a new tablet with nothing due gets no suggestion', async ({ page }) => {
 test('a weekly focus set after Mithu has already suggested a spot is suggested at once', async ({ page }) => {
   await seed(page, dueSave([['akshar', AKSHAR_ORDER, 6]]));
   await openGame(page);
-  await page.mouse.click(600, 300);
+  await page.mouse.click(1000, 150);
   await expect.poll(async () => (await state(page)).suggested).toBe('pond');
   await openParentCorner(page);
   await page.selectOption('#p-focus', 'farm');
@@ -195,7 +195,9 @@ test('after a prompt the learning map lists the goal, the spot and her sounds; g
   await expect(map.locator('[data-testid=goal-CG-10]')).toContainText('Akshar Pond (0 minutes in the last 7 days)');
   await expect(map.locator('[data-testid=goal-CG-5]')).toContainText('cleans own plate or tiffin after eating');
   await expect(map.locator('[data-testid=goal-CG-5]')).toContainText('Left to you');
+  await expect(map.locator('[data-testid=goal-CG-2]')).toContainText('Rainbow Hill (0 minutes in the last 7 days)');
   await expect(map.locator('[data-testid=goal-CG-4]')).toContainText('No play spot for this yet');
+  await expect(map.locator('[data-testid=goal-CG-12]')).toContainText('No play spot for this yet'); // the Art and Music corner is not built yet
   await expect(page.locator('[data-testid=home-idea]')).toContainText(/\w/);
   await expect(page.locator('[data-testid=home-mission]')).toContainText(missionFor(dayNumber()).en);
   await page.locator('[data-testid=learning-map]').scrollIntoViewIfNeeded();
@@ -276,7 +278,7 @@ test('picking an expired focus again suggests it at once and starts a fresh week
   await page.addInitScript(() => { localStorage.setItem('mithu.settings.v1', JSON.stringify({ focus: 'farm', focusSince: 1 })); });
   await seed(page, dueSave([['akshar', AKSHAR_ORDER, 6]]));
   await openGame(page);
-  await page.mouse.click(600, 300);
+  await page.mouse.click(1000, 150);
   await expect.poll(async () => (await state(page)).suggested).toBe('pond');
   await openParentCorner(page);
   await page.selectOption('#p-focus', 'farm');

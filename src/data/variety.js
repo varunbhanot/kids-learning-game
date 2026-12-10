@@ -45,6 +45,12 @@ export const PHRASES = {
     tensAsk: ['Each bundle is ten. How many in all?', 'Count the bundles of ten and the ones. How many?', 'Tens and ones! How many altogether?'],
     skipLead: ['Let us count in jumps.', 'Count with me, jumping ahead.', 'Hop along the numbers with me.'],
     skipTail: ['What number comes next?', 'Which number is next? Tap it.', 'What comes next in the jumps?'],
+    rbName: ['Which colour is', 'Can you find the colour', 'Tap the colour'],
+    rbHunt: ['Find everything that is', 'Tap every thing that is', 'Look for all the things that are'],
+    rbSortColour: ['Sort them! Put each one in the basket with its colour.', 'Which basket does it go in? Match the colour.', 'Help me tidy up! Put each one with its own colour.'],
+    rbSortKind: ['Sort them! Put each one in the basket where it belongs.', 'Which basket does it go in? Put it with its friends.', 'Help me tidy up! Put each one with the same kind.'],
+    rbOdd: ['Which one is different? Tap it.', 'One of these does not belong. Can you find it?', 'Look closely! Tap the odd one out.'],
+    rbWhere: ['Look closely. Tap the picture where', 'Which picture is right? Tap the picture where', 'Find the picture where'],
   },
   hi: {
     popAsk: ['कौन सा फूल कहता है', 'वह फूल ढूँढो जो कहता है', 'उस फूल को छुओ जो कहता है'],
@@ -84,13 +90,19 @@ export const PHRASES = {
     tensAsk: ['हर गुच्छे में दस हैं। सब मिलाकर कितने हैं?', 'दस के गुच्छे और इकाइयाँ गिनो। कितने हैं?', 'दहाई और इकाई! कुल कितने हैं?'],
     skipLead: ['चलो कूद-कूद कर गिनें।', 'मेरे साथ गिनो, आगे कूदते हुए।', 'मेरे साथ संख्याओं पर कूदो।'],
     skipTail: ['अगली संख्या कौन सी है?', 'अगली संख्या कौन सी आएगी? उसे छुओ।', 'कूदने में आगे क्या आएगा?'],
+    rbName: ['रंग कौन सा है?', 'रंग ढूँढ सकते हो?', 'रंग को छुओ।'],
+    rbHunt: ['रंग की हर चीज़ ढूँढो।', 'रंग की सारी चीज़ें छुओ।', 'रंग वाली हर चीज़ ढूँढो।'],
+    rbSortColour: ['छाँटो! हर चीज़ को उसी रंग की टोकरी में रखो।', 'यह किस टोकरी में जाएगा? रंग मिलाओ।', 'सफ़ाई में मेरी मदद करो! हर चीज़ को उसके रंग के साथ रखो।'],
+    rbSortKind: ['छाँटो! हर चीज़ को उसकी सही टोकरी में रखो।', 'यह किस टोकरी में जाएगा? इसे इसके दोस्तों के साथ रखो।', 'सफ़ाई में मेरी मदद करो! एक जैसी चीज़ें साथ रखो।'],
+    rbOdd: ['कौन सा अलग है? उसे छुओ।', 'इनमें से एक अलग है। क्या तुम उसे ढूँढ सकते हो?', 'ध्यान से देखो! अलग वाले को छुओ।'],
+    rbWhere: ['ध्यान से देखो। वह चित्र छुओ जिसमें', 'कौन सा चित्र सही है? वह चित्र छुओ जिसमें', 'वह चित्र ढूँढो जिसमें'],
   },
 };
 
 // The words with a {x} gap, for the lines list.
 export const GAPPED = new Set(['findNumber', 'shape', 'shapeFind']);
 // The phrasings the skill ladder added; their clips are listed apart (see audio/lines.js).
-export const LADDER_PHRASE_KEYS = new Set(['readAsk', 'wordAsk', 'nbBefore', 'nbAfter', 'nbBetween', 'sameAsk', 'longAsk', 'shortAsk', 'tallAsk', 'lowAsk', 'shapeFind', 'tensAsk', 'skipLead', 'skipTail']);
+export const LADDER_PHRASE_KEYS = new Set(['readAsk', 'wordAsk', 'nbBefore', 'nbAfter', 'nbBetween', 'sameAsk', 'longAsk', 'shortAsk', 'tallAsk', 'lowAsk', 'shapeFind', 'tensAsk', 'skipLead', 'skipTail', 'rbName', 'rbHunt', 'rbSortColour', 'rbSortKind', 'rbOdd', 'rbWhere']);
 // Phrasings whose gap is a shape's name, not a number.
 export const SHAPE_GAPPED = new Set(['shape', 'shapeFind']);
 

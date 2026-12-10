@@ -59,7 +59,7 @@ makes their clips.
 ## The play spot registry and the learning map
 
 `src/engine/spots.js` lists every play spot once: name, place on the island, subjects and NEP tags. The island buttons (up to 7, in two rows on a narrow screen), the tap places, the learning map, the
-suggestion and the home ideas all read it. Story Nest, Rainbow Hill and the Art and Music corner are
+suggestion and the home ideas all read it. Story Nest and the Art and Music corner are
 registered with `open: false`, so they stay off the island until each one's own activity is built and sets `open: true`.
 `?hooks=1&open=story,rainbow,woods,art` forces them open for the browser journey only.
 
@@ -77,6 +77,17 @@ with the most skills due. She still chooses where to play.
 ## Wonder Woods
 
 Wonder Woods (back left, among the trees) asks about the world around her, in 87 skills over 7 doors: animals (homes, babies, who hatches from an egg, who says moo), plants (fruit, vegetable, on a tree or under the ground, what a plant needs), weather and what to wear, the order of the day and the night sky, body and senses, safe and healthy choices, and why things float, sink or melt. `src/data/woods.js` lists every skill; `src/activities/woods.js` builds a prompt. Each question is a tap on one of three pictures (no reading): a "map" question has its own right picture ("Where does the fish live?"), a "class" question has one right member and two foils ("Which one is a fruit?"). Each kind of question is its own engine subject in each language (`woods:homes:hi`), so due skills, new skills, mix-ups and "known" work as everywhere else, and the English skill never marks the Hindi one. Nothing asks what her family eats, wears or does. Each kind carries an NEP tag; the competency codes C-1.2, C-1.3 and C-2.4 are the nearest codes under their goals and were not re-read against NCERT's PDF.
+## Rainbow Hill
+
+Under the rainbow arch (`src/activities/rainbow.js`, `src/engine/rainbow.js`, `src/data/rainbow.js`). Five games, each a KILG-41
+subject tracked apart in each language (`rainbow:name:en`, `rainbow:name:hi`, and so on) and tagged with NCERT Balvatika 3
+competencies: **Name the colour** (ten colours, CG-2 C-2.1), **On, under, behind** (CG-8 C-8.8), **Odd one out** by colour,
+size or kind (CG-7 C-7.1), **Sort into baskets** by kind or colour, two then three baskets (CG-8 C-8.1) and the **Colour hunt**
+(find every red thing among six; CG-2 C-2.1), a 🌱 door that wakes by the ladder's rule once every colour name is right on two days.
+Sorting by colour uses only colours she has got. Fairness: every round has one clear right answer taken by a tap, Mithu says the
+question aloud, and no round sets red against green (or another lookalike pair) where only colour tells the cards apart; a lasting
+red and green mix-up shows as a plain note in the grown-up corner. The new lines play in the device voice until `npm run voices`
+makes their clips (they are listed as rung lines, so the clip test does not require them yet).
 
 ## The island grows with her
 
@@ -97,7 +108,7 @@ loads the newest publish, and the cache is replaced behind it; offline it opens 
 - `src/engine/` adaptive practice and spaced boxes, grown-up view (`overview.js`), farm prompt generators (`numeracy.js`), rung opening (`ladder.js`), round, progress store, settings, wind-down (pure, unit tested; shared by the play spots)
 - `src/data/` phonics and akshar content, tracing strokes and Mithu's words (English and Hindi)
 - `src/world/` three.js island, unicorn guide and choice cards
-- `src/activities/` finger tracing, the Akshar Pond prompts (`pond.js`), the Sound Garden rungs (`garden.js`) and the Counting Farm prompts (`farm.js`)
+- `src/activities/` Rainbow Hill's games (`rainbow.js`), finger tracing, the Akshar Pond prompts (`pond.js`), the Sound Garden rungs (`garden.js`) and the Counting Farm prompts (`farm.js`)
 - `src/audio/` Mithu's voice clips and device voices (`voice.js`), the list of every line she says (`lines.js`) and parent-recorded sounds (`clips.js`, IndexedDB)
 - `src/engine/spots.js` the play spot registry; `learningmap.js` and `home.js` feed the grown-up corner
 - `scripts/make-voices.mjs` makes the voice clips; `public/voice/` holds them and their manifest

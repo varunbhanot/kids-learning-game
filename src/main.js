@@ -28,6 +28,8 @@ import { listClipKeys } from './audio/clips.js';
 import { mountTrace } from './activities/trace.js';
 import { FARM_MENU, buildFarmPrompt } from './activities/farm.js';
 import { farmOrder } from './engine/numeracy.js';
+import { RAINBOW_MENU, RAINBOW_KINDS, buildRainbowPrompt, rainbowOpen } from './activities/rainbow.js';
+import { GAMES, LANGS, ORDERS, GAME_LABEL, subjectName, showItem } from './data/rainbow.js';
 import { openParent } from './ui/parent.js';
 import { registerOffline } from './pwa.js';
 import { AKSHAR_ORDER } from './data/akshar.js';
@@ -170,11 +172,15 @@ const islandTalk = async () => { if (!(await announceWoke())) await suggestOnce(
 async function announceWoke() {
   if (screen !== 'island' || wind.asleep) return false;
   const fresh = unannounced(ladderCtx());
-  if (!fresh.length) return false;
+  // Rainbow Hill's colour hunt wakes by the same rule, once for each language she hears.
+  const hunt = `rainbow:hunt:${lang()}`;
+  const huntWoke = !progress.woke[hunt] && rainbowOpen('hunt', { name: progress.subjects[subjectName('name', lang())] });
+  if (!fresh.length && !huntWoke) return false;
   suggestedThisSession = true;
   fresh.forEach((r) => { progress.woke[r.kind] = true; });
+  if (huntWoke) progress.woke[hunt] = true;
   persist();
-  await talk([...new Set(fresh.map((r) => r.spot))].map((spot) => ({ text: tx().woke[spot], lang: lang() })));
+  await talk([...new Set([...fresh.map((r) => r.spot), ...(huntWoke ? ['rainbow'] : [])])].map((spot) => ({ text: tx().woke[spot], lang: lang() })));
   return true;
 }
 
@@ -187,6 +193,7 @@ function goSpot(name) {
   if (name === 'farm') return showFarmMenu();
   if (name === 'pond') return showPondMenu();
   if (name === 'woods') return showWoodsMenu();
+  if (name === 'rainbow') return showRainbowMenu();
   leave();
   screen = name;
   world.flyTo(name);
@@ -273,6 +280,29 @@ function showWoodsMenu() {
   talk([{ text: tx().woodsWelcome, lang: lang() }]);
 }
 
+// Rainbow Hill: four games open from the start; the colour hunt is a door that wakes once the colour names are steady.
+// Every skill is tracked apart in each language, so the subjects here are the ones of the language Mithu speaks now.
+const rainbowSubs = (kinds = RAINBOW_KINDS, L = lang()) => ({
+  name: progress.subjects[subjectName('name', L)],
+  ...Object.fromEntries(kinds.map((k) => [k, subjectOf(progress, subjectName(k, L), ORDERS[k])])),
+});
+function showRainbowMenu() {
+  leave();
+  screen = 'rainbow';
+  activitySpot = 'rainbow';
+  world.flyTo('rainbow');
+  $('menu').classList.remove('farm', 'many');
+  const subs = rainbowSubs([]);
+  const doors = RAINBOW_MENU.filter((m) => !m.door || rainbowOpen(m.kind, subs) || (subs.name?.completed ?? 0) > 0)
+    .map((m) => ({ m, open: rainbowOpen(m.kind, subs) }));
+  $('menu').innerHTML = doors.map(({ m, open }) => pick(m.label, open ? m.icon : '🌱', `rainbow-${m.kind}`, open ? '' : 'asleep')).join('');
+  doors.forEach(({ m, open }) => {
+    $(`rainbow-${m.kind}`).onclick = () => (open ? startActivity(`rainbow-${m.kind}`) : talk([{ text: tx().friendSleeping, lang: lang() }]));
+  });
+  show('menu', 'home');
+  talk([{ text: tx().rainbow.welcome, lang: lang() }]);
+}
+
 // The rungs of a play spot as menu doors: open ones play, and the next one shows asleep (🌱) once she has begun the one before.
 function rungDoors(spot) {
   const ctx = ladderCtx();
@@ -303,8 +333,8 @@ function startActivity(kind) {
   if (wind.asleep) return showSleep();
   leave();
   screen = `activity:${kind}`;
-  activitySpot = kind.startsWith('farm-') ? 'farm' : kind.startsWith('woods-') ? 'woods' : isPondKind(kind) ? 'pond' : 'garden'; // garden rungs and the garden games share the garden
-  $('back').textContent = { farm: '🐇', pond: '🪷', garden: '🌼', woods: '🌳' }[activitySpot];
+  activitySpot = kind.startsWith('farm-') ? 'farm' : kind.startsWith('woods-') ? 'woods' : kind.startsWith('rainbow-') ? 'rainbow' : isPondKind(kind) ? 'pond' : 'garden'; // garden rungs and the garden games share the garden
+  $('back').textContent = { farm: '🐇', pond: '🪷', garden: '🌼', woods: '🌳', rainbow: '🌈' }[activitySpot];
   $('back').setAttribute('aria-label', `Back to the ${activitySpot}`);
   markPlaying(wind);
   show('home', 'back', 'say');
@@ -364,6 +394,7 @@ async function nextGardenRungPrompt(kind, id) {
 async function nextPrompt(activity, id) {
   if (!alive(id)) return;
   if (activity.startsWith('farm-')) return nextFarmPrompt(activity.slice(5), id);
+  if (activity.startsWith('rainbow-')) return nextRainbowPrompt(activity.slice(8), id);
   if (isPondKind(activity)) return nextPondPrompt(activity, id);
   if (activity.startsWith('woods-')) return nextWoodsPrompt(activity.slice(6), id);
   if (GARDEN_RUNG_KINDS.includes(activity)) return nextGardenRungPrompt(activity, id);
@@ -428,6 +459,19 @@ async function nextFarmPrompt(kind, id) {
   if (alive(id) && current) current.locked = false;
 }
 
+async function nextRainbowPrompt(kind, id) {
+  busy = true;
+  const L = lang();
+  const spec = buildRainbowPrompt(kind, { lang: L, subs: rainbowSubs([kind], L), w: innerWidth, h: innerHeight });
+  current = { ...spec, kind, activity: `rainbow-${kind}`, subjectName: subjectName(kind, L), locked: true };
+  world.showCards(spec.cards);
+  for (const step of spec.script) {
+    if (!alive(id)) return;
+    if (step.say) await talk(step.say);
+  }
+  if (alive(id) && current) current.locked = false;
+}
+
 // What the grown-up corner shows per play spot; built from her saved progress, never drawn on her screens.
 const FARM_LABELS = { feed: 'counting', numeral: 'numerals', compare: 'more or less', add: 'adding', take: 'taking away', pattern: 'patterns', shape: 'shapes' };
 // Every subject the corner reports on, with what the grown-up view needs; one list feeds both "What she knows"
@@ -443,8 +487,16 @@ function subjectParts() {
     // Only the kinds she has met, in the language she met them in: each language is tracked on its own.
     woods: WOODS_KIND_NAMES.flatMap((kind) => WOODS_LANGS.filter((l) => progress.subjects[woodsSubject(kind, l)])
       .map((l) => part(woodsSubject(kind, l), `${WOODS_KINDS[kind].label}, ${l === 'hi' ? 'Hindi' : 'English'}`, kindOrder(kind), (x) => skillName(kind, x)))),
+    rainbow: rainbowCornerParts(),
     farm: [...Object.entries(FARM_LABELS).map(([kind, label]) => part(`farm:${kind}`, label, farmOrder(kind, settings.numberCap))), ...rungs('farm')],
   };
+}
+// Each skill of Rainbow Hill she has played, per language, plus the colour names in the language she hears now.
+function rainbowCornerParts() {
+  const now = lang();
+  return LANGS.flatMap((L) => GAMES.map((g) => ({ g, L })))
+    .filter(({ g, L }) => progress.subjects[subjectName(g, L)] || (g === 'name' && L === now))
+    .map(({ g, L }) => ({ subject: subjectName(g, L), label: `${GAME_LABEL[g]}${L === 'hi' ? ' in Hindi' : ' in English'}`, sub: progress.subjects[subjectName(g, L)], order: ORDERS[g], show: showItem(g, L) }));
 }
 function grownUpOverview() {
   const parts = subjectParts();
@@ -453,7 +505,8 @@ function grownUpOverview() {
 const grownUpMap = () => learningMap({ parts: Object.values(subjectParts()).flat(), progress, day: dayNumber(), spots });
 const grownUpHome = () => ({ idea: homeIdea(progress, dayNumber(), spots).text, mission: missionFor(dayNumber()).en, spots: openSpots(spots) });
 
-const farmApi = { world, say: (parts) => talk(parts), succeed: (misses, lead) => succeed(misses, lead) };
+// `token` and `alive` let a round's own later steps (the next thing to sort) stop themselves once she has left.
+const farmApi = { world, say: (parts) => talk(parts), succeed: (misses, lead) => succeed(misses, lead), token: () => run, alive };
 
 async function onTraceDone(id, letter) {
   if (!alive(id) || !current || current.locked) return;
@@ -471,6 +524,10 @@ function subjectInfo(name) {
     return { sub: subjectOf(progress, name, ids), ids };
   }
   if (name === 'blend') { const ids = blendEligible(); return { sub: subjectOf(progress, 'blend', ids), ids }; }
+  if (name.startsWith('rainbow:')) {
+    const game = name.split(':')[1];
+    return { sub: subjectOf(progress, name, ORDERS[game]), ids: ORDERS[game] };
+  }
   if (name.startsWith('farm:')) { const kind = name.slice(5); return { sub: farmSubject(kind), ids: farmOrder(kind, settings.numberCap) }; }
   const w = parseWoodsSubject(name);
   if (w) { const ids = kindOrder(w.kind); return { sub: subjectOf(progress, name, ids), ids }; }
@@ -510,7 +567,7 @@ async function finishPrompt(id) {
 function succeed(misses, lead = []) {
   const id = run;
   current.locked = true;
-  recordAnswer(current.subjectName, current.subjectId ?? current.target, misses, current.round?.wrongIds);
+  recordAnswer(current.subjectName, current.subjectId ?? current.target, misses, current.round?.wrongIds ?? current.wrongIds);
   const cheer = [...lead, { text: phr('cheer'), lang: lang() }];
   if (current.wordAfter) cheer.unshift({ text: current.target, lang: 'en' });
   if (current.afterWord) cheer.unshift(current.afterWord);
@@ -651,7 +708,7 @@ function repeat() {
 }
 $('say').onclick = repeat;
 $('home').onclick = showIsland;
-$('back').onclick = () => (activitySpot === 'farm' ? showFarmMenu() : activitySpot === 'pond' ? showPondMenu() : activitySpot === 'woods' ? showWoodsMenu() : showGardenMenu());
+$('back').onclick = () => (activitySpot === 'farm' ? showFarmMenu() : activitySpot === 'pond' ? showPondMenu() : activitySpot === 'woods' ? showWoodsMenu() : activitySpot === 'rainbow' ? showRainbowMenu() : showGardenMenu());
 $('grownup').onclick = () => {
   cornerOpen = true;
   stopSpeaking();

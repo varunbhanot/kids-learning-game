@@ -8,6 +8,7 @@ import { PHRASES, GAPPED, SHAPE_GAPPED, LADDER_PHRASE_KEYS, feedFrames, sceneLin
 import { STICKER_SETS } from '../data/stickers.js';
 import { MISSIONS, MISSION_LEAD } from '../data/home.js';
 import { WOODS_KINDS } from '../data/woods.js';
+import { COLOURS, POSITION_THINGS, POSITIONS, POSITION_HOLDERS, positionClause } from '../data/rainbow.js';
 import { FEED_SCENES, ADD_SCENES, TAKE_SCENES, TAKERS } from '../data/scenes.js';
 
 // The longest a shipped clip may run: the game stops waiting for one after this, and the maker rejects longer ones.
@@ -60,6 +61,10 @@ export function rungLines() {
   for (const lang of ['en', 'hi']) {
     const T = STRINGS[lang];
     add(lang, T.and);
+    // Rainbow Hill: its welcome, the ten colour words and every sentence that says where a thing is.
+    add(lang, T.rainbow.welcome);
+    COLOURS.forEach((c) => add(lang, c[lang]));
+    for (const t of POSITION_THINGS) for (const rel of POSITIONS) for (const h of POSITION_HOLDERS[rel]) add(lang, positionClause(lang, t.id, rel, h));
     Object.values(T.woke).forEach((x) => add(lang, x));
     for (const key of LADDER_PHRASE_KEYS) {
       for (const text of PHRASES[lang][key]) {

@@ -42,9 +42,66 @@ function drawBar(g, { len, vertical }, size) {
   g.stroke();
 }
 
+// A colour as a round swatch with a dark rim, so white and black read against the card too.
+function drawSwatch(g, hex, size) {
+  g.fillStyle = hex;
+  g.strokeStyle = '#5b3a8c';
+  g.lineWidth = size * 0.035;
+  g.beginPath();
+  g.arc(size / 2, size / 2, size * 0.36, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+}
+
+// Where a thing is: a table (open underneath) or a box (solid), the thing on it, under it or half behind it.
+// Everything is drawn on a ground line so "under" and "behind" are plain to see.
+function drawScene(g, { icon, holder, rel }, size) {
+  const u = size;
+  g.fillStyle = '#fffaf0';
+  g.beginPath();
+  g.roundRect(u * 0.04, u * 0.04, u * 0.92, u * 0.92, u * 0.1);
+  g.fill();
+  g.strokeStyle = '#c9b3ff';
+  g.lineWidth = u * 0.025;
+  g.stroke();
+  g.strokeStyle = '#5b3a8c';
+  g.lineWidth = u * 0.02;
+  g.lineJoin = 'round';
+  const ground = u * 0.84;
+  g.beginPath();
+  g.moveTo(u * 0.1, ground);
+  g.lineTo(u * 0.9, ground);
+  g.stroke();
+  const thing = (x, y, big) => { g.font = `${u * big}px ${EMOJI_FONT}`; g.fillText(icon, x, y); };
+  if (holder === 'table') {
+    const top = u * 0.5;
+    if (rel === 'under') thing(u * 0.5, ground - u * 0.13, 0.26);
+    g.fillStyle = '#d9a679';
+    g.beginPath();
+    g.roundRect(u * 0.18, top, u * 0.64, u * 0.07, u * 0.02);
+    g.fill();
+    g.stroke();
+    for (const x of [0.22, 0.74]) { g.beginPath(); g.rect(u * x, top + u * 0.07, u * 0.04, ground - top - u * 0.07); g.fill(); g.stroke(); }
+    if (rel === 'on') thing(u * 0.5, top - u * 0.12, 0.26);
+  } else {
+    const top = u * 0.46;
+    if (rel === 'behind') thing(u * 0.7, ground - u * 0.17, 0.3);
+    g.fillStyle = '#d9a679';
+    g.beginPath();
+    g.roundRect(u * 0.2, top, u * 0.44, ground - top, u * 0.02);
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.moveTo(u * 0.42, top);
+    g.lineTo(u * 0.42, top + u * 0.1);
+    g.stroke();
+    if (rel === 'on') thing(u * 0.42, top - u * 0.12, 0.26);
+  }
+}
+
 // Cards are drawn with the browser's text engine so Devanagari matras join correctly.
 // `count` draws that many of `icon` in a grid; `shape` draws a turned shape; `bare` leaves out the flower.
-export function cardTexture({ text, icon, count, shape, bar, bare = false, petal = '#ffb3d9', size = 256, font = LATIN }) {
+export function cardTexture({ text, icon, count, shape, bar, swatch, scene, bare = false, petal = '#ffb3d9', size = 256, font = LATIN }) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d');
@@ -65,7 +122,11 @@ export function cardTexture({ text, icon, count, shape, bar, bare = false, petal
     g.fill();
   }
   g.fillStyle = '#5b3a8c';
-  if (shape) {
+  if (scene) {
+    drawScene(g, scene, size);
+  } else if (swatch) {
+    drawSwatch(g, swatch, size);
+  } else if (shape) {
     drawShape(g, shape.kind, mid, size, shape.turn);
   } else if (bar) {
     drawBar(g, bar, size);

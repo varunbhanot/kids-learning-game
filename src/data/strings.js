@@ -19,9 +19,10 @@ export const STRINGS = {
     fromWord: 'as in',
     pondWelcome: 'Welcome to Akshar Pond!',
     woodsWelcome: 'Welcome to Wonder Woods!',
+    rainbow: { welcome: 'Welcome to Rainbow Hill!' },
     and: 'and',
     // Said once on the island when the next rung of a play spot wakes.
-    woke: { garden: 'Something new woke up in the garden!', pond: 'Something new woke up at the pond!', farm: 'Something new woke up on the farm!' },
+    woke: { garden: 'Something new woke up in the garden!', pond: 'Something new woke up at the pond!', farm: 'Something new woke up on the farm!', rainbow: 'Something new woke up on Rainbow Hill!' },
     // Said once a session on the island when Mithu suggests where to play; she still chooses.
     suggest: {
       garden: 'Shall we visit the Sound Garden?', pond: 'Shall we visit Akshar Pond?', farm: 'Shall we visit the Counting Farm?',
@@ -44,9 +45,10 @@ export const STRINGS = {
     },
     pondWelcome: 'अक्षर तालाब में स्वागत है!',
     woodsWelcome: 'वंडर वुड्स में स्वागत है!',
+    rainbow: { welcome: 'रेनबो हिल में स्वागत है!' },
     fromWord: 'से',
     and: 'और',
-    woke: { garden: 'बगीचे में कुछ नया जाग गया!', pond: 'तालाब पर कुछ नया जाग गया!', farm: 'खेत पर कुछ नया जाग गया!' },
+    woke: { garden: 'बगीचे में कुछ नया जाग गया!', pond: 'तालाब पर कुछ नया जाग गया!', farm: 'खेत पर कुछ नया जाग गया!', rainbow: 'रेनबो हिल पर कुछ नया जाग गया!' },
     suggest: {
       garden: 'चलो साउंड गार्डन चलें?', pond: 'चलो अक्षर तालाब चलें?', farm: 'चलो काउंटिंग फार्म चलें?',
       story: 'चलो स्टोरी नेस्ट चलें?', rainbow: 'चलो रेनबो हिल चलें?', woods: 'चलो वंडर वुड्स चलें?', art: 'चलो कला और संगीत के कोने में चलें?',

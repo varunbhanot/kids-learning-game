@@ -72,6 +72,9 @@ describe('learning map', () => {
     expect(row(map, 'CG-3').leftToYou).toBe(true);
     expect(row(map, 'CG-13').leftToYou).toBe(true);
     expect(row(map, 'CG-4')).toMatchObject({ leftToYou: false, spots: [] }); // the Story Nest is planned but not open yet
+    // CG-2 is tracked on Rainbow Hill (KILG-47 part rainbow-hill), so it has a spot and no example to leave to her
+    expect(row(map, 'CG-2')).toMatchObject({ leftToYou: false, spots: [{ id: 'rainbow', name: 'Rainbow Hill', minutes: 0 }], example: null });
+    expect(row(map, 'CG-12').spots).toEqual([]); // the Art and Music corner is not built yet
   });
 
   it('a spot that opens later shows under its goals with its subjects', () => {
@@ -112,6 +115,7 @@ describe('red and green note', () => {
   });
 
   it('is silent while Rainbow Hill is not open', () => {
-    expect(colourNote(mixUpOn([DAY - 4, DAY - 2, DAY]))).toBeNull();
+    const closed = SPOTS.map((s) => (s.id === 'rainbow' ? { ...rainbow, open: false } : s));
+    expect(colourNote(mixUpOn([DAY - 4, DAY - 2, DAY]), closed)).toBeNull();
   });
 });
