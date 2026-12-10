@@ -4,7 +4,7 @@
 //
 // `place` is where it stands on the island (x and z in world units, radius of the tap target). The garden, the
 // pond and the farm have their scenery in world/world.js; a spot without scenery of its own gets a small
-// marker from `place`. `goals` are the NEP goals it is meant for, shown in the map once it is open.
+// marker from `place`.
 import { RUNGS } from './ladder.js';
 import { FARM_KINDS } from './numeracy.js';
 import { SUBJECT_NEP } from '../data/nep.js';
@@ -18,10 +18,10 @@ export const SPOTS = [
   { id: 'farm', name: 'Counting Farm', icon: '🐇', open: true, place: { x: 0, z: 5.2, radius: 3 }, subjects: unique([...FARM_KINDS.map((k) => `farm:${k}`), ...rungSubjects('farm')]), tags: {} },
   // The four spots the grown-up chose for NEP's other goals. Each opens when its own part merges: it sets
   // `open: true`, lists its subjects with their tags and adds its activity.
-  { id: 'story', name: 'Story Nest', icon: '📖', open: false, place: { x: 0, z: -3.2, radius: 2.4 }, subjects: [], tags: {}, goals: ['CG-4', 'CG-7', 'CG-9'] },
-  { id: 'rainbow', name: 'Rainbow Hill', icon: '🌈', open: false, place: { x: 0, z: -6.3, radius: 2.4 }, subjects: [], tags: {}, goals: ['CG-2', 'CG-7', 'CG-8'] },
-  { id: 'woods', name: 'Wonder Woods', icon: '🌳', open: false, place: { x: -5.8, z: -4.6, radius: 2.6 }, subjects: [], tags: {}, goals: ['CG-1', 'CG-6', 'CG-7'] },
-  { id: 'art', name: 'Art and Music corner', icon: '🎨', open: false, place: { x: 5.8, z: -4.6, radius: 2.6 }, subjects: [], tags: {}, goals: ['CG-2', 'CG-12'] },
+  { id: 'story', name: 'Story Nest', icon: '📖', open: false, place: { x: 0, z: -3.2, radius: 1.5 }, subjects: [], tags: {} },
+  { id: 'rainbow', name: 'Rainbow Hill', icon: '🌈', open: false, place: { x: 0, z: -6.3, radius: 1.5 }, subjects: [], tags: {} },
+  { id: 'woods', name: 'Wonder Woods', icon: '🌳', open: false, place: { x: -5.8, z: -4.6, radius: 2 }, subjects: [], tags: {} },
+  { id: 'art', name: 'Art and Music corner', icon: '🎨', open: false, place: { x: 5.8, z: -4.6, radius: 2 }, subjects: [], tags: {} },
 ];
 
 export const openSpots = (spots = SPOTS) => spots.filter((s) => s.open);
@@ -35,7 +35,7 @@ export function tagOf(subject, spots = SPOTS) {
   return null;
 }
 
-// Every subject a spot tracks, with its tag; the learning map and the tag test read this.
+// Every subject a spot tracks, with its tag; the tag test reads this.
 export const subjectsOf = (spot, spots = SPOTS) => spot.subjects.map((name) => ({ name, tag: tagOf(name, spots) }));
 
 // Skills that are due today in one spot: items she has got (box 1 and up) whose day has come.

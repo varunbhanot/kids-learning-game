@@ -51,8 +51,7 @@ const SINGLE = ['gardenWelcome', 'stickerAsk', 'stickerPlaced', 'friendSleeping'
   'helloLead', 'helloTail', 'sunsetLead', 'sunsetTail'];
 const FARM_SINGLE = ['welcome'];
 
-// Lines of the skill ladder's rungs (read a word, sh ch th, before and after, and the rest), the island's spot
-// suggestions and the goodnight missions. They are listed with `rung: true` so the clip maker voices them and the
+// Lines of the skill ladder's rungs (read a word, sh ch th, before and after, and the rest). They are listed with `rung: true` so the clip maker voices them and the
 // tests can tell them from the lines every child hears at once.
 export function rungLines() {
   const out = { en: new Set(), hi: new Set() };
@@ -61,9 +60,6 @@ export function rungLines() {
     const T = STRINGS[lang];
     add(lang, T.and);
     Object.values(T.woke).forEach((x) => add(lang, x));
-    Object.values(T.suggest).forEach((x) => add(lang, x));
-    add(lang, MISSION_LEAD[lang]);
-    MISSIONS.forEach((m) => add(lang, m[lang]));
     for (const key of LADDER_PHRASE_KEYS) {
       for (const text of PHRASES[lang][key]) {
         if (SHAPE_GAPPED.has(key)) Object.values(T.farm.shapeNames).forEach((name) => add(lang, text.replace('{x}', name)));
@@ -93,6 +89,10 @@ export function fixedLines() {
     SINGLE.forEach((k) => add(lang, T[k]));
     add(lang, T.hello('')); add(lang, T.sunset(''));
     FARM_SINGLE.forEach((k) => add(lang, F[k]));
+    // Mithu's island suggestions and the goodnight missions are heard by every child, so each has a clip.
+    Object.values(T.suggest).forEach((x) => add(lang, x));
+    add(lang, MISSION_LEAD[lang]);
+    MISSIONS.forEach((m) => add(lang, m[lang]));
     // Every phrasing of every question, try-again, glow and cheer; a {x} gap is a number or a shape name.
     for (const [key, list] of Object.entries(PHRASES[lang])) {
       if (LADDER_PHRASE_KEYS.has(key)) continue;

@@ -80,6 +80,7 @@ function pointOutBloom(id) {
   if (!newBloom || bloomPointedOut) return;
   newBloom = false;
   bloomPointedOut = true;
+  suggestedThisSession = true; // the cheer is this session's one island line, so no suggestion starts under it
   setTimeout(() => {
     if (!alive(id) || screen !== 'island' || wind.asleep) return;
     pointedOutTimes += 1;
@@ -113,6 +114,7 @@ function talk(parts) {
 }
 
 function leave() {
+  savePlayTime();
   run++;
   busy = false;
   current = null;
@@ -146,8 +148,10 @@ function showIsland() {
 // Once a session Mithu names one spot and it glows; she still picks. A rung waking uses up that session's one
 // line, and so does a bloom she is pointed to, so she never hears two things at once on the island.
 let suggestedThisSession = false;
+// The grown-up corner is open: the line waits for it to close, so the glow is seen and the session's one line is not spent unseen.
+let cornerOpen = false;
 async function suggestOnce() {
-  if (suggestedThisSession || screen !== 'island' || wind.asleep || (newBloom && !bloomPointedOut)) return;
+  if (suggestedThisSession || cornerOpen || screen !== 'island' || wind.asleep) return;
   const id = suggestSpot({ progress, settings, day: dayNumber(), spots });
   if (!id) return;
   suggestedThisSession = true;
@@ -395,10 +399,10 @@ async function nextFarmPrompt(kind, id) {
 const FARM_LABELS = { feed: 'counting', numeral: 'numerals', compare: 'more or less', add: 'adding', take: 'taking away', pattern: 'patterns', shape: 'shapes' };
 // Every subject the corner reports on, with what the grown-up view needs; one list feeds both "What she knows"
 // (grouped by play spot) and the learning map (grouped by NEP goal).
-// Read-only: the corner is opened twice in a row (overview, then map), so nothing here may create a subject she has not played.
+// Read-only: the corner builds the overview and then the map, so nothing here may create a subject she has not played
+// (blendEligible's default would create the Sound Garden's, so it is given the saved one).
 function subjectParts() {
   const part = (subject, label, order, show) => ({ subject, label, sub: progress.subjects[subject], order, show });
-  // Filter before building the order: ladderCtx() reads the Sound Garden subject and would create it for a save that never played.
   const rungs = (spot) => rungsOf(spot).filter((r) => progress.subjects[r.subject]).map((r) => part(r.subject, r.label.toLowerCase(), rungOrder(r, ladderCtx()), String));
   return {
     garden: [part('phonics', 'sounds', order()), part('blend', 'blend words', blendEligible(progress.subjects.phonics ?? { introduced: [] })), ...rungs('garden')],
@@ -564,15 +568,25 @@ function wake() {
   world.setNight(false);
   hide('sleep');
 }
-// Minutes in each play spot, for the learning map: a tick adds the seconds since the last one while a spot's screen
-// is open and the page is showing (addPlayTime caps one tick, so a tablet left on a screen adds almost nothing).
+// Minutes in each play spot, for the learning map. A tick counts only within IDLE_MS of her last tap and never while
+// the grown-up corner is open, so a tablet left on a spot menu adds nothing. The save is written about once a
+// minute and when she leaves the spot, not on every tick.
+const IDLE_MS = 90_000;
 let lastTick = Date.now();
+let lastTap = 0;
+let playUnsaved = false;
+document.addEventListener('pointerdown', () => { lastTap = Date.now(); }, true);
+const savePlayTime = () => { if (playUnsaved) { playUnsaved = false; persist(); } };
 setInterval(() => {
   const now = Date.now();
   const spot = spotOfScreen();
-  if (spot && !wind.asleep && document.visibilityState !== 'hidden') { addPlayTime(progress, spot, (now - lastTick) / 1000, dayNumber()); persist(); }
+  if (spot && !cornerOpen && !wind.asleep && document.visibilityState !== 'hidden' && now - lastTap < IDLE_MS) {
+    addPlayTime(progress, spot, (now - lastTick) / 1000, dayNumber());
+    playUnsaved = true;
+  }
   lastTick = now;
 }, 2000);
+setInterval(savePlayTime, 60_000);
 setInterval(() => {
   if (!busy && !wind.asleep && screen !== 'sleep' && checkAtRoundEnd(wind, settings.playMinutes)) sunset();
 }, 2000);
@@ -601,6 +615,7 @@ $('say').onclick = repeat;
 $('home').onclick = showIsland;
 $('back').onclick = () => (activitySpot === 'farm' ? showFarmMenu() : activitySpot === 'pond' ? showPondMenu() : showGardenMenu());
 $('grownup').onclick = () => {
+  cornerOpen = true;
   stopSpeaking();
   openParent($('parent'), {
     settings,
@@ -615,7 +630,7 @@ $('grownup').onclick = () => {
       settings = { ...settings, ...next }; saveSettings(settings); },
     wake: () => { wake(); },
     reset: () => { clearProgress(); Object.assign(progress, freshProgress()); world.clearStickers(); newBloom = false; showGrowth({ instant: true }); },
-    onClose: async () => { await refreshClips(); if (wind.asleep) showSleep(); else showIsland(); },
+    onClose: async () => { cornerOpen = false; await refreshClips(); if (wind.asleep) showSleep(); else showIsland(); },
   });
 };
 
@@ -633,6 +648,7 @@ if (new URLSearchParams(location.search).has('hooks')) {
     cardIds: () => world.cardIds(),
     spotScreen: (id) => world.spotScreen(id),
     today: () => dayNumber(),
+    mithuScreen: () => world.mithuScreen(),
     cardReady: (id) => world.cardReady(id),
     cardsReady: () => (current?.round?.optionIds ?? []).every((id) => world.cardReady(id)),
     spoken: () => spoken().slice(),

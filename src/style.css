@@ -77,7 +77,9 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 /* The spot Mithu suggested: a yellow ring that stays when motion is reduced, and a gentle pulse otherwise. */
 :root[data-shape="bubble"] .pick.suggested .icon { box-shadow: var(--puff), 0 0 0 7px #fff176, 0 0 24px 10px #fff17699; animation: suggested 1.6s ease-in-out infinite; }
 @keyframes suggested { 50% { transform: scale(1.07); } }
-:root[data-shape="bubble"] #spots[data-rows="2"] .lb { white-space: normal; max-width: var(--spot-w); }
+:root[data-shape="bubble"] #spots .lb { white-space: normal; max-width: var(--spot-w); }
+/* Labels differ in height ("Art and Music corner" wraps), so the circles line up on the top edge. */
+#spots { align-items: flex-start; }
 #spots[data-rows="2"] { max-width: calc(var(--spot-top) * var(--spot-w) + (var(--spot-top) - 1) * 18px + 144px); margin: 0 auto; row-gap: 12px; }
 @media (max-height: 400px) {
   #spots { flex-wrap: nowrap; gap: var(--spot-gap, 6px); padding: 0 12px; }

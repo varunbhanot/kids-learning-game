@@ -380,12 +380,22 @@ export function createWorld(canvas) {
   // Taps
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
+  // The tap targets of the spots are tall, so one in front catches the ray meant for the place behind it. Among
+  // the spot targets the ray crosses, the one whose centre is nearest where the ray meets the ground wins.
+  const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.5);
+  const onGround = new THREE.Vector3();
+  function nearestSpotHit(hits) {
+    const spotHits = hits.filter((h) => h.object.userData.spot);
+    if (spotHits.length < 2 || !ray.ray.intersectPlane(ground, onGround)) return spotHits[0] ?? hits[0];
+    const gap = (h) => Math.hypot(h.object.position.x - onGround.x, h.object.position.z - onGround.z);
+    return spotHits.reduce((best, h) => (gap(h) < gap(best) ? h : best));
+  }
   function pick(x, y) {
     ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects(interactive, false);
     // The cards are drawn over the scene, but an island tap target can lie nearer along the ray and swallow the tap.
-    const hit = hits.find((h) => h.object.userData.card) ?? hits[0];
+    const hit = hits.find((h) => h.object.userData.card) ?? hits.find((h) => h.object.userData.mithu) ?? nearestSpotHit(hits);
     if (!hit) return null;
     const u = hit.object.userData;
     if (u.card) return { card: u.card };
@@ -461,8 +471,8 @@ export function createWorld(canvas) {
     flyTo, addPlace, glowSpot, setGrowth: growth.set, showCards, addCards, moveCard, flyAway,
     clearStage, wiggle, bloom, glow, addSticker, clearStickers, setNight, setTalking, cheer, pick,
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
-    // The top of the back of the tap target: the tall targets of the spots in front would otherwise cover it.
-    spotScreen: (id) => { const v = placeVector(id).setY(2.8).add(new THREE.Vector3(0, 0, -0.5 * (spotById(id, REGISTRY)?.place.radius ?? 2))).project(camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }; },
+    spotScreen: (id) => { const v = placeVector(id).setY(0.5).project(camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }; },
+    mithuScreen: () => screenOf(mithu.userData.hit),
     cardScreen, cardIds, cardReady, get stickerCount() { return stickerGroup.children.length; },
   };
 }

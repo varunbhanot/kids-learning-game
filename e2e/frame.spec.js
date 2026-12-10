@@ -30,6 +30,21 @@ function dueSave(subjects) {
 }
 const seed = (page, progress) => page.addInitScript((p) => { localStorage.setItem('mithu.progress.v2', JSON.stringify(p)); }, progress);
 
+// Source: review of the island frame: the labels, not only the buttons, must not run into one another.
+async function expectLabelsApart(page) {
+  const labels = await page.locator('#spots .lb').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+  expect(labels).toHaveLength(7);
+  for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) {
+    const a = labels[i]; const b = labels[j];
+    expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, `${i} and ${j} overlap`).toBe(true);
+  }
+  // Circles in one row share a top edge, however long each label is.
+  const tops = await page.locator('#spots .icon').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  const rowTops = [...new Set(tops)];
+  const expectedRows = Number(await page.locator('#spots').getAttribute('data-rows'));
+  expect(rowTops.length, `circle tops ${tops}`).toBe(expectedRows);
+}
+
 test('a new island shows the three spots she knows and none of the planned ones', async ({ page }) => {
   await openGame(page);
   expect((await state(page)).spotButtons).toEqual(['spot-garden', 'spot-pond', 'spot-farm']);
@@ -45,16 +60,25 @@ test('with the planned spots open the island has seven buttons in one row on a w
   for (const b of boxes) expect(b.width).toBeGreaterThanOrEqual(72);
   boxes.slice(1).forEach((b, i) => expect(b.left).toBeGreaterThanOrEqual(boxes[i].right));
   await page.waitForTimeout(2200);
+  await expectLabelsApart(page);
   await shot(page, 'island-7-wide');
 
-  // tapping a place on the island goes to its spot; a spot with no activity yet says its friend is sleeping
-  const at = await page.evaluate(() => window.__mithu.spotScreen('woods'));
-  await page.mouse.click(at.x, at.y);
-  await expect.poll(async () => (await state(page)).screen).toBe('woods');
-  await expect.poll(async () => (await page.evaluate(() => window.__mithu.spoken())).join(' ')).toContain(STRINGS.en.friendSleeping);
-  await page.click('#home');
-  await page.click('#spot-art');
-  await expect.poll(async () => (await state(page)).screen).toBe('art');
+  // Source: approved plan, "each is tapped on the island or picked from the button row". The places behind the
+  // garden and pond, and Mithu beside the nest, take taps as the places in front of them do.
+  for (const id of ['story', 'rainbow', 'woods', 'art']) {
+    const at = await page.evaluate((x) => window.__mithu.spotScreen(x), id);
+    await page.mouse.click(at.x, at.y);
+    await expect.poll(async () => (await state(page)).screen).toBe(id);
+    await expect.poll(async () => (await page.evaluate(() => window.__mithu.spoken())).join(' ')).toContain(STRINGS.en.friendSleeping);
+    await page.click('#home');
+    await expect.poll(async () => (await state(page)).screen).toBe('island');
+  }
+  const hellos = async () => (await page.evaluate(() => window.__mithu.spoken())).filter((x) => x === STRINGS.en.hello('')).length;
+  const before = await hellos();
+  const mithu = await page.evaluate(() => window.__mithu.mithuScreen());
+  await page.mouse.click(mithu.x, mithu.y);
+  await expect.poll(hellos).toBeGreaterThan(before);
+  expect((await state(page)).screen).toBe('island');
 });
 
 test('seven buttons make two rows on a phone-wide screen, none under 72 px and none covering the grown-up button', async ({ page }) => {
@@ -68,6 +92,7 @@ test('seven buttons make two rows on a phone-wide screen, none under 72 px and n
   const g = await page.locator('#grownup').boundingBox();
   for (const b of boxes) expect(b.right <= g.x || b.bottom <= g.y || b.left >= g.x + g.width || b.top >= g.y + g.height).toBe(true);
   await page.waitForTimeout(2200);
+  await expectLabelsApart(page);
   await shot(page, 'island-7-narrow');
 });
 
@@ -99,15 +124,31 @@ test('a new tablet with nothing due gets no suggestion', async ({ page }) => {
   await expect(page.locator('#spots .suggested')).toHaveCount(0);
 });
 
-test('the weekly focus set in the grown-up corner is the spot Mithu suggests', async ({ page }) => {
+test('a weekly focus set after Mithu has already suggested a spot is suggested at once', async ({ page }) => {
   await seed(page, dueSave([['akshar', AKSHAR_ORDER, 6]]));
   await openGame(page);
+  await page.mouse.click(600, 300);
+  await expect.poll(async () => (await state(page)).suggested).toBe('pond');
   await openParentCorner(page);
   await page.selectOption('#p-focus', 'farm');
   await page.click('#p-save');
   await expect.poll(async () => (await state(page)).suggested).toBe('farm');
   await expect(page.locator('#spot-farm')).toHaveClass(/suggested/);
+  await expect(page.locator('#spot-pond')).not.toHaveClass(/suggested/);
+  await expect.poll(async () => (await page.evaluate(() => window.__mithu.spoken())).includes(STRINGS.en.suggest.farm)).toBe(true);
   expect((await page.evaluate(() => window.__mithu.settings())).focus).toBe('farm');
+});
+
+test('a first tap on the grown-up button does not spend the suggestion; it comes when the corner closes', async ({ page }) => {
+  await seed(page, dueSave([['akshar', AKSHAR_ORDER, 6]]));
+  await openGame(page);
+  await page.click('#grownup');
+  await page.waitForTimeout(2500);
+  expect((await state(page)).suggested).toBeNull();
+  expect((await page.evaluate(() => window.__mithu.spoken())).includes(STRINGS.en.suggest.pond)).toBe(false);
+  await page.click('#gate-cancel');
+  await expect.poll(async () => (await state(page)).suggested).toBe('pond');
+  await expect(page.locator('#spot-pond')).toHaveClass(/suggested/);
 });
 
 test('after a prompt the learning map lists the goal, the spot and her sounds; goals for the grown-up show an example; a minute of play shows, and the sunset says the mission', async ({ page }) => {
@@ -145,8 +186,41 @@ test('after a prompt the learning map lists the goal, the spot and her sounds; g
   const played = await page.evaluate(() => window.__mithu.state().played);
   expect(Object.values(played)[0].garden).toBeGreaterThanOrEqual(60);
 
-  // with missions off, the corner shows none and the next goodnight says none
+  // with missions off, the corner shows none
   await page.selectOption('#p-missions', 'off');
   await page.click('#p-save');
   expect((await page.evaluate(() => window.__mithu.settings())).missions).toBe(false);
+  await openParentCorner(page);
+  await expect(page.locator('[data-testid=parent-panel]')).toBeVisible();
+  await expect(page.locator('[data-testid=home-mission]')).toHaveCount(0);
+});
+
+test('with missions off the sunset says goodnight and no mission', async ({ page }) => {
+  test.setTimeout(240_000);
+  await openGame(page);
+  await openParentCorner(page);
+  await page.selectOption('#p-minutes', '1');
+  await page.selectOption('#p-missions', 'off');
+  await page.click('#p-save');
+  await page.click('#spot-garden');
+  await page.click('#act-pop');
+  await waitPrompt(page);
+  await answerRight(page);
+  await page.waitForTimeout(65_000);
+  await waitPrompt(page);
+  await answerRight(page);
+  await expect.poll(async () => (await state(page)).screen, { timeout: 30_000 }).toBe('sleep');
+  await expect.poll(async () => (await page.evaluate(() => window.__mithu.spoken())).includes(STRINGS.en.sunset(''))).toBe(true);
+  expect((await page.evaluate(() => window.__mithu.spoken())).includes(MISSION_LEAD.en)).toBe(false);
+});
+
+// Source: review of the island frame and the plan's "minutes she played": the grown-up corner opened over a spot
+// is not her play.
+test('time in the grown-up corner opened over a spot menu is not counted as play', async ({ page }) => {
+  await openGame(page);
+  await page.click('#spot-garden');
+  await page.click('#grownup');
+  await page.waitForTimeout(7000);
+  const played = await page.evaluate(() => window.__mithu.state().played);
+  expect(Object.values(played).reduce((n, day) => n + (day.garden ?? 0), 0)).toBeLessThanOrEqual(2.5);
 });

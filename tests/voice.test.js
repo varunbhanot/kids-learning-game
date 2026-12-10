@@ -36,7 +36,7 @@ describe('clip rate', () => {
     expect(over).toEqual([]);
   });
   it('the runaway bound counts 6,000 bytes a second', () => {
-    expect(maxClipBytes('x'.repeat(10))).toBe(6000 * (4 + 0.3 * 10));
+    expect(maxClipBytes('x'.repeat(10))).toBe(42000); // 10 characters: 4 + 0.3 * 10 = 7 seconds at 6,000 bytes a second
   });
   const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
   it.skipIf(!hasFfmpeg)('re-encoding takes a 128 kbps clip to 48 kbps, keeps its length and is a no-op the second time', () => {

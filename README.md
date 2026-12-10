@@ -58,8 +58,7 @@ makes their clips.
 
 ## The play spot registry and the learning map
 
-`src/engine/spots.js` lists every play spot once: name, place on the island, subjects, NEP tags and the goals it is
-meant for. The island buttons (up to 7, in two rows on a narrow screen), the tap places, the learning map, the
+`src/engine/spots.js` lists every play spot once: name, place on the island, subjects and NEP tags. The island buttons (up to 7, in two rows on a narrow screen), the tap places, the learning map, the
 suggestion and the home ideas all read it. Story Nest, Rainbow Hill, Wonder Woods and the Art and Music corner are
 registered with `open: false`, so they stay off the island until each one's own activity is built and sets `open: true`.
 `?hooks=1&open=story,rainbow,woods,art` forces them open for the browser journey only.

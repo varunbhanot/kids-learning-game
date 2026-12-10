@@ -2,6 +2,7 @@ import { PLAY_MINUTE_CHOICES } from '../engine/settings.js';
 import { NUMBER_CAPS } from '../engine/numeracy.js';
 import { ABC_ORDER } from '../data/phonics.js';
 import { AKSHAR_ORDER } from '../data/akshar.js';
+import { FOCUS_DAYS } from '../engine/spots.js';
 import { voiceStatus } from '../audio/voice.js';
 import { saveClip, deleteClip, listClipKeys, getClip } from '../audio/clips.js';
 
@@ -59,6 +60,8 @@ export function openParent(root, ctx) {
 
   async function showPanel(note = '') {
     const s = ctx.settings;
+    // A focus older than a week no longer steers Mithu, so it shows as unset and choosing it again starts a fresh week.
+    const live = s.focus && ctx.today() - (s.focusSince ?? 0) < FOCUS_DAYS ? s.focus : '';
     const status = voiceStatus();
     const help = missingVoiceHelp(status);
     const keys = new Set(await listClipKeys());
@@ -117,7 +120,7 @@ export function openParent(root, ctx) {
       <select id="p-missions"><option value="on" ${s.missions ? 'selected' : ''}>On: Mithu says one small mission at sunset</option><option value="off" ${s.missions ? '' : 'selected'}>Off</option></select>
       ${s.missions ? `<p class="note" data-testid="home-mission">Tonight's mission: ${esc(home.mission)} Nothing checks it.</p>` : ''}
       <label for="p-focus">This week Mithu suggests</label>
-      <select id="p-focus"><option value="" ${s.focus ? '' : 'selected'}>The spot with the most skills due</option>${home.spots.map((sp) => `<option value="${esc(sp.id)}" ${s.focus === sp.id ? 'selected' : ''}>${esc(sp.name)}</option>`).join('')}</select>
+      <select id="p-focus"><option value="" ${live ? '' : 'selected'}>The spot with the most skills due</option>${home.spots.map((sp) => `<option value="${esc(sp.id)}" ${live === sp.id ? 'selected' : ''}>${esc(sp.name)}</option>`).join('')}</select>
       <p class="note">She still chooses where to play. A set focus lasts a week.</p>
       <p class="note">Stickers: ${ctx.progress.stickers.length}</p>
       <div class="row"><button class="small" id="p-wake">Wake the island</button>
@@ -125,7 +128,7 @@ export function openParent(root, ctx) {
       <p><button class="small primary" id="p-save">Save and close</button></p></div>`;
     const q = (sel) => root.querySelector(sel);
     q('#p-save').onclick = () => {
-      ctx.setSettings({ name: q('#p-name').value.trim(), playMinutes: Number(q('#p-minutes').value), order: q('#p-order').value, language: q('#p-lang').value, numberCap: Number(q('#p-cap').value), missions: q('#p-missions').value === 'on', focus: q('#p-focus').value, focusSince: q('#p-focus').value === s.focus ? s.focusSince : ctx.today() });
+      ctx.setSettings({ name: q('#p-name').value.trim(), playMinutes: Number(q('#p-minutes').value), order: q('#p-order').value, language: q('#p-lang').value, numberCap: Number(q('#p-cap').value), missions: q('#p-missions').value === 'on', focus: q('#p-focus').value, focusSince: q('#p-focus').value === live ? s.focusSince : ctx.today() });
       close();
     };
     q('#p-wake').onclick = () => { ctx.wake(); showPanel('The island is awake again.'); };

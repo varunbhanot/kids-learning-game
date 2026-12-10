@@ -18,10 +18,10 @@ describe('spot registry', () => {
     expect(SPOTS.map((s) => s.id)).toEqual(['garden', 'pond', 'farm', 'story', 'rainbow', 'woods', 'art']);
   });
 
-  it('gives each planned spot a place inside the island, apart from the others', () => {
+  it('gives each spot a place inside the island whose tap area overlaps no other spot\'s', () => {
     for (const s of SPOTS) {
       expect(Math.hypot(s.place.x, s.place.z)).toBeLessThan(9);
-      for (const o of SPOTS) if (o !== s) expect(Math.hypot(s.place.x - o.place.x, s.place.z - o.place.z)).toBeGreaterThan(2.9);
+      for (const o of SPOTS) if (o !== s) expect(Math.hypot(s.place.x - o.place.x, s.place.z - o.place.z)).toBeGreaterThanOrEqual(s.place.radius + o.place.radius);
     }
   });
 
