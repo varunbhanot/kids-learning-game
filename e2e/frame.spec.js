@@ -73,6 +73,21 @@ test('with the planned spots open the island has seven buttons in one row on a w
     await page.click('#home');
     await expect.poll(async () => (await state(page)).screen).toBe('island');
   }
+  // Source: review of the island frame: a tap anywhere on a place's picture, not only its middle, is that place.
+  const edges = [['story', 0.55, 1.5], ['story', 0.55, 0.6], ['rainbow', 0.55, 1.0], ['rainbow', -0.55, 1.0]];
+  for (const [id, dx, y] of edges) {
+    const at = await page.evaluate(([i, d, h]) => window.__mithu.spotScreen(i, d, h), [id, dx, y]);
+    await page.mouse.click(at.x, at.y);
+    await expect.poll(async () => (await state(page)).screen, { message: `${id} at ${dx},${y}` }).toBe(id);
+    await page.click('#home');
+    await expect.poll(async () => (await state(page)).screen).toBe('island');
+  }
+  // A flower at the back of the garden is the garden, not the place behind it.
+  const back = await page.evaluate(() => window.__mithu.spotScreen('garden', 0, 0.3, -2.2));
+  await page.mouse.click(back.x, back.y);
+  await expect.poll(async () => (await state(page)).screen).toBe('garden');
+  await page.click('#home');
+  await expect.poll(async () => (await state(page)).screen).toBe('island');
   const hellos = async () => (await page.evaluate(() => window.__mithu.spoken())).filter((x) => x === STRINGS.en.hello('')).length;
   const before = await hellos();
   const mithu = await page.evaluate(() => window.__mithu.mithuScreen());
@@ -211,6 +226,9 @@ test('with missions off the sunset says goodnight and no mission', async ({ page
   await answerRight(page);
   await expect.poll(async () => (await state(page)).screen, { timeout: 30_000 }).toBe('sleep');
   await expect.poll(async () => (await page.evaluate(() => window.__mithu.spoken())).includes(STRINGS.en.sunset(''))).toBe(true);
+  // A clip is logged only when Mithu has finished it, so wait for her to stop before saying no mission came.
+  let last = -1;
+  await expect.poll(async () => { const n = (await page.evaluate(() => window.__mithu.spoken())).length; const same = n === last; last = n; await page.waitForTimeout(3000); return same; }, { timeout: 90_000 }).toBe(true);
   expect((await page.evaluate(() => window.__mithu.spoken())).includes(MISSION_LEAD.en)).toBe(false);
 });
 
@@ -223,4 +241,29 @@ test('time in the grown-up corner opened over a spot menu is not counted as play
   await page.waitForTimeout(7000);
   const played = await page.evaluate(() => window.__mithu.state().played);
   expect(Object.values(played).reduce((n, day) => n + (day.garden ?? 0), 0)).toBeLessThanOrEqual(2.5);
+});
+
+// Source: review of the island frame and the plan's "minutes she played": a tablet left on a spot menu stops counting.
+test('a spot menu left without a tap counts about ninety seconds of play and no more', async ({ page }) => {
+  await page.clock.install();
+  await openGame(page);
+  await page.click('#spot-garden');
+  // fastForward fires each due timer once, so the five minutes pass in two-second steps without a frame loop per step.
+  for (let t = 0; t < 300_000; t += 2000) await page.clock.fastForward(2000);
+  const played = await page.evaluate(() => window.__mithu.state().played);
+  const seconds = Object.values(played).reduce((n, day) => n + (day.garden ?? 0), 0);
+  expect(seconds).toBeGreaterThanOrEqual(80);
+  expect(seconds).toBeLessThanOrEqual(100);
+});
+
+// Source: review of the island frame: "Once a session Mithu suggests one spot". Saving the corner with an expired
+// focus showing as unset is not a new choice, so it leaves the saved focus alone and starts no second suggestion.
+test('saving the grown-up corner with an expired focus leaves the focus as it was', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('mithu.settings.v1', JSON.stringify({ focus: 'farm', focusSince: 1 })); });
+  await openGame(page);
+  await openParentCorner(page);
+  await expect(page.locator('#p-focus')).toHaveValue('');
+  await page.click('#p-save');
+  const s = await page.evaluate(() => window.__mithu.settings());
+  expect([s.focus, s.focusSince]).toEqual(['farm', 1]);
 });

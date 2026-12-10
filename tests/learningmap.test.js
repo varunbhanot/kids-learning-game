@@ -58,7 +58,7 @@ describe('learning map', () => {
 
   it('counts the minutes she played each spot in the last 7 days, today included, and not older ones', () => {
     const p = realSave();
-    for (let i = 0; i < 24; i++) addPlayTime(p, 'garden', 5, DAY - 7); // eight days ago, two minutes: outside the week
+    for (let i = 0; i < 24; i++) addPlayTime(p, 'garden', 5, DAY - 7); // seven days back, two minutes: outside the week
     const map = learningMap({ parts: partsOf(p), progress: p, day: DAY });
     // 350 s today in the week, the two older minutes left out
     expect(row(map, 'CG-11').spots[0].minutes).toBe(6);

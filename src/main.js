@@ -191,7 +191,8 @@ function goSpot(name) {
   talk([{ text: tx().friendSleeping, lang: lang() }]);
 }
 // The spot a screen belongs to, for counting her time there ('' on the island and while asleep).
-const spotOfScreen = () => (screen === 'island' || screen === 'sleep' ? '' : screen.startsWith('activity:') ? activitySpot : screen);
+// Only a place on the registry is play: the sticker book and the sleep screen are not.
+const spotOfScreen = () => { const id = screen.startsWith('activity:') ? activitySpot : screen; return spotById(id) ? id : ''; };
 
 function gardenOpen() {
   return { blend: daysRightCount(phonics(), 2) >= BLEND_UNLOCK_STEADY && blendEligible().length >= 3 };
@@ -646,7 +647,7 @@ if (new URLSearchParams(location.search).has('hooks')) {
     openRungs: () => openRungs(ladderCtx()).map((r) => r.kind),
     card: (cardId) => world.cardScreen(cardId),
     cardIds: () => world.cardIds(),
-    spotScreen: (id) => world.spotScreen(id),
+    spotScreen: (id, dx, y, dz) => world.spotScreen(id, dx, y, dz),
     today: () => dayNumber(),
     mithuScreen: () => world.mithuScreen(),
     cardReady: (id) => world.cardReady(id),

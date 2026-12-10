@@ -2,7 +2,7 @@ import { PLAY_MINUTE_CHOICES } from '../engine/settings.js';
 import { NUMBER_CAPS } from '../engine/numeracy.js';
 import { ABC_ORDER } from '../data/phonics.js';
 import { AKSHAR_ORDER } from '../data/akshar.js';
-import { FOCUS_DAYS } from '../engine/spots.js';
+import { focusSpot } from '../engine/spots.js';
 import { voiceStatus } from '../audio/voice.js';
 import { saveClip, deleteClip, listClipKeys, getClip } from '../audio/clips.js';
 
@@ -61,7 +61,7 @@ export function openParent(root, ctx) {
   async function showPanel(note = '') {
     const s = ctx.settings;
     // A focus older than a week no longer steers Mithu, so it shows as unset and choosing it again starts a fresh week.
-    const live = s.focus && ctx.today() - (s.focusSince ?? 0) < FOCUS_DAYS ? s.focus : '';
+    const live = focusSpot(s, ctx.today())?.id ?? '';
     const status = voiceStatus();
     const help = missingVoiceHelp(status);
     const keys = new Set(await listClipKeys());
@@ -128,7 +128,11 @@ export function openParent(root, ctx) {
       <p><button class="small primary" id="p-save">Save and close</button></p></div>`;
     const q = (sel) => root.querySelector(sel);
     q('#p-save').onclick = () => {
-      ctx.setSettings({ name: q('#p-name').value.trim(), playMinutes: Number(q('#p-minutes').value), order: q('#p-order').value, language: q('#p-lang').value, numberCap: Number(q('#p-cap').value), missions: q('#p-missions').value === 'on', focus: q('#p-focus').value, focusSince: q('#p-focus').value === live ? s.focusSince : ctx.today() });
+      const next = { name: q('#p-name').value.trim(), playMinutes: Number(q('#p-minutes').value), order: q('#p-order').value, language: q('#p-lang').value, numberCap: Number(q('#p-cap').value), missions: q('#p-missions').value === 'on' };
+      // Only a changed pick starts a week: saving with the live one shown leaves focus and its start day alone, and
+      // an expired focus left showing as unset stays as it is rather than being cleared into a fresh suggestion.
+      if (q('#p-focus').value !== live) Object.assign(next, { focus: q('#p-focus').value, focusSince: ctx.today() });
+      ctx.setSettings(next);
       close();
     };
     q('#p-wake').onclick = () => { ctx.wake(); showPanel('The island is awake again.'); };

@@ -18,7 +18,7 @@ export const SPOTS = [
   { id: 'farm', name: 'Counting Farm', icon: '🐇', open: true, place: { x: 0, z: 5.2, radius: 3 }, subjects: unique([...FARM_KINDS.map((k) => `farm:${k}`), ...rungSubjects('farm')]), tags: {} },
   // The four spots the grown-up chose for NEP's other goals. Each opens when its own part merges: it sets
   // `open: true`, lists its subjects with their tags and adds its activity.
-  { id: 'story', name: 'Story Nest', icon: '📖', open: false, place: { x: 0, z: -3.2, radius: 1.5 }, subjects: [], tags: {} },
+  { id: 'story', name: 'Story Nest', icon: '🦉', open: false, place: { x: 0, z: -3.2, radius: 1.5 }, subjects: [], tags: {} },
   { id: 'rainbow', name: 'Rainbow Hill', icon: '🌈', open: false, place: { x: 0, z: -6.3, radius: 1.5 }, subjects: [], tags: {} },
   { id: 'woods', name: 'Wonder Woods', icon: '🌳', open: false, place: { x: -5.8, z: -4.6, radius: 2 }, subjects: [], tags: {} },
   { id: 'art', name: 'Art and Music corner', icon: '🎨', open: false, place: { x: 5.8, z: -4.6, radius: 2 }, subjects: [], tags: {} },

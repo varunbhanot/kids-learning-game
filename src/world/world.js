@@ -88,6 +88,7 @@ export function createWorld(canvas) {
     scene.add(hit);
   };
   const garden = new THREE.Group();
+  garden.userData.tapId = 'garden';
   garden.position.copy(SPOTS.garden.pos);
   const bed = new THREE.Mesh(cushion(3, 3.2, 0.3, 0.14), toon('#c9f5c0'));
   bed.position.y = 0.25;
@@ -108,6 +109,7 @@ export function createWorld(canvas) {
     parent.add(s);
   };
   const pond = new THREE.Group();
+  pond.userData.tapId = 'pond';
   pond.position.copy(SPOTS.pond.pos);
   const water = outlined(new THREE.Mesh(cushion(2.8, 2.9, 0.22, 0.1), toon('#7fd8ff')), 0.04);
   water.position.y = 0.3;
@@ -122,6 +124,7 @@ export function createWorld(canvas) {
   spotHit('pond', SPOTS.pond.pos, 3.2);
 
   const farm = new THREE.Group();
+  farm.userData.tapId = 'farm';
   farm.position.copy(SPOTS.farm.pos);
   const barn = softBarn();
   barn.position.set(-1.3, 1, -0.4);
@@ -140,16 +143,20 @@ export function createWorld(canvas) {
   // A spot beyond the garden, pond and farm stands on the island as a pad with its picture on it, tapped like them.
   // Its own part may dress the place further; the nest and the rainbow arch are already there.
   const placed = new Set(['garden', 'pond', 'farm']);
+  const drawn = [garden, pond, farm]; // what she can see and tap on the island: the three scenes, each added place, and Mithu
   function addPlace(spot) {
     if (placed.has(spot.id)) return;
     placed.add(spot.id);
     const group = new THREE.Group();
+    group.userData.tapId = spot.id;
     group.position.set(spot.place.x, 0, spot.place.z);
-    const pad = outlined(new THREE.Mesh(cushion(2.2, 2.2, 0.2, 0.1), toon('#fff3c9')), 0.035);
+    // The pad is drawn as wide as the place is tappable, so what she sees is what answers.
+    const pad = outlined(new THREE.Mesh(cushion(spot.place.radius * 2, spot.place.radius * 2, 0.2, 0.1), toon('#fff3c9')), 0.035);
     pad.position.y = 0.2;
     group.add(pad);
     emojiSprite(group, spot.icon);
     scene.add(group);
+    drawn.push(group);
     spotHit(spot.id, new THREE.Vector3(spot.place.x, 0, spot.place.z), spot.place.radius);
   }
 
@@ -176,6 +183,8 @@ export function createWorld(canvas) {
   scene.add(mithu);
   interactive.push(mithu.userData.hit);
   mithu.userData.hit.userData.mithu = true;
+  mithu.userData.tapId = 'mithu';
+  drawn.push(mithu);
   const mithuHome = mithu.position.clone();
 
   // Twinkling fairy lights
@@ -380,28 +389,33 @@ export function createWorld(canvas) {
   // Taps
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
-  // The tap targets of the spots are tall, so one in front catches the ray meant for the place behind it. Among
-  // the spot targets the ray crosses, the one whose centre is nearest where the ray meets the ground wins.
+  // A tap goes to the nearest thing drawn under the finger: a place's pad or picture, a scene's flower or barn, or
+  // Mithu's body. Only a tap that lands on nothing drawn falls back to the tall invisible targets, where the one
+  // whose centre is nearest where the ray meets the ground wins, and Mithu's wide box answers only outside every
+  // place, so a target in front never swallows the place behind it.
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.5);
   const onGround = new THREE.Vector3();
-  function nearestSpotHit(hits) {
-    const spotHits = hits.filter((h) => h.object.userData.spot);
-    if (spotHits.length < 2 || !ray.ray.intersectPlane(ground, onGround)) return spotHits[0] ?? hits[0];
-    const gap = (h) => Math.hypot(h.object.position.x - onGround.x, h.object.position.z - onGround.z);
-    return spotHits.reduce((best, h) => (gap(h) < gap(best) ? h : best));
+  const tapIdOf = (obj) => { for (let o = obj; o; o = o.parent) if (o.userData.tapId) return o.userData.tapId; return null; };
+  function pickIsland(hits) {
+    const seen = ray.intersectObjects(drawn, true).find((h) => h.object.material?.visible !== false);
+    const id = seen && tapIdOf(seen.object);
+    if (id) return id === 'mithu' ? { mithu: true } : { spot: id };
+    const targets = hits.filter((h) => h.object.userData.spot);
+    if (targets.length && ray.ray.intersectPlane(ground, onGround)) {
+      const gap = (h) => Math.hypot(h.object.position.x - onGround.x, h.object.position.z - onGround.z);
+      const near = targets.filter((h) => gap(h) <= h.object.geometry.parameters.radiusTop).sort((a, b) => gap(a) - gap(b))[0];
+      if (near) return { spot: near.object.userData.spot };
+    }
+    if (hits.some((h) => h.object.userData.mithu)) return { mithu: true };
+    return targets[0] ? { spot: targets[0].object.userData.spot } : null;
   }
   function pick(x, y) {
     ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects(interactive, false);
-    // The cards are drawn over the scene, but an island tap target can lie nearer along the ray and swallow the tap.
-    const hit = hits.find((h) => h.object.userData.card) ?? hits.find((h) => h.object.userData.mithu) ?? nearestSpotHit(hits);
-    if (!hit) return null;
-    const u = hit.object.userData;
-    if (u.card) return { card: u.card };
-    if (u.mithu) return { mithu: true };
-    if (u.spot) return { spot: u.spot };
-    return null;
+    // The cards are drawn over the scene, so a card the ray crosses is tapped even when an island target lies nearer.
+    const card = hits.find((h) => h.object.userData.card);
+    return card ? { card: card.object.userData.card } : pickIsland(hits);
   }
   const screenOf = (obj) => {
     const v = obj.getWorldPosition(new THREE.Vector3()).project(camera);
@@ -471,7 +485,7 @@ export function createWorld(canvas) {
     flyTo, addPlace, glowSpot, setGrowth: growth.set, showCards, addCards, moveCard, flyAway,
     clearStage, wiggle, bloom, glow, addSticker, clearStickers, setNight, setTalking, cheer, pick,
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
-    spotScreen: (id) => { const v = placeVector(id).setY(0.5).project(camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }; },
+    spotScreen: (id, dx = 0, y = 0.5, dz = 0) => { const v = placeVector(id).add(new THREE.Vector3(dx, 0, dz)).setY(y).project(camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }; },
     mithuScreen: () => screenOf(mithu.userData.hit),
     cardScreen, cardIds, cardReady, get stickerCount() { return stickerGroup.children.length; },
   };
