@@ -71,7 +71,7 @@ describe('learning map', () => {
     expect(row(map, 'CG-5')).toMatchObject({ leftToYou: true, spots: [], view: null, example: { competency: 'C-5.1', words: 'cleans own plate or tiffin after eating' } });
     expect(row(map, 'CG-3').leftToYou).toBe(true);
     expect(row(map, 'CG-13').leftToYou).toBe(true);
-    expect(row(map, 'CG-2')).toMatchObject({ leftToYou: false, spots: [], example: null }); // planned spot not open yet
+    expect(row(map, 'CG-4')).toMatchObject({ leftToYou: false, spots: [] }); // the Story Nest is planned but not open yet
   });
 
   it('a spot that opens later shows under its goals with its subjects', () => {

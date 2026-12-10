@@ -18,6 +18,7 @@ export const STRINGS = {
     },
     fromWord: 'as in',
     pondWelcome: 'Welcome to Akshar Pond!',
+    woodsWelcome: 'Welcome to Wonder Woods!',
     and: 'and',
     // Said once on the island when the next rung of a play spot wakes.
     woke: { garden: 'Something new woke up in the garden!', pond: 'Something new woke up at the pond!', farm: 'Something new woke up on the farm!' },
@@ -42,6 +43,7 @@ export const STRINGS = {
       shapeNames: { circle: 'गोला', square: 'चौकोर', triangle: 'त्रिकोण', rectangle: 'आयत' },
     },
     pondWelcome: 'अक्षर तालाब में स्वागत है!',
+    woodsWelcome: 'वंडर वुड्स में स्वागत है!',
     fromWord: 'से',
     and: 'और',
     woke: { garden: 'बगीचे में कुछ नया जाग गया!', pond: 'तालाब पर कुछ नया जाग गया!', farm: 'खेत पर कुछ नया जाग गया!' },

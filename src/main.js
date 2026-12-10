@@ -33,6 +33,8 @@ import { registerOffline } from './pwa.js';
 import { AKSHAR_ORDER } from './data/akshar.js';
 import { POND_KINDS, POND_RUNG_KINDS, pondPrompt, pondOpen, joinWords, matraWords } from './activities/pond.js';
 import { GARDEN_RUNG_KINDS, gardenRungPrompt } from './activities/garden.js';
+import { pickKind, woodsPrompt } from './activities/woods.js';
+import { WOODS_KINDS, WOODS_TOPICS, WOODS_KIND_NAMES, WOODS_LANGS, woodsSubject, parseWoodsSubject, topicOf, kindOrder, skillName } from './data/woods.js';
 import { RUNGS, rungsOf, rungByKind, rungOrder, rungOpen, rungVisible, openRungs, unannounced } from './engine/ladder.js';
 
 registerOffline();
@@ -184,6 +186,7 @@ function goSpot(name) {
   if (name === 'garden') return showGardenMenu();
   if (name === 'farm') return showFarmMenu();
   if (name === 'pond') return showPondMenu();
+  if (name === 'woods') return showWoodsMenu();
   leave();
   screen = name;
   world.flyTo(name);
@@ -256,6 +259,20 @@ function showPondMenu() {
   talk([{ text: tx().pondWelcome, lang: lang() }]);
 }
 
+// Wonder Woods: one door for each topic; each asks its kinds of question in turn.
+function showWoodsMenu() {
+  leave();
+  screen = 'woods';
+  activitySpot = 'woods';
+  world.flyTo('woods');
+  $('menu').classList.add('farm');
+  $('menu').classList.remove('many');
+  $('menu').innerHTML = WOODS_TOPICS.map((tp) => pick(tp.label, tp.icon, `woods-${tp.id}`)).join('');
+  WOODS_TOPICS.forEach((tp) => { $(`woods-${tp.id}`).onclick = () => startActivity(`woods-${tp.id}`); });
+  show('menu', 'home');
+  talk([{ text: tx().woodsWelcome, lang: lang() }]);
+}
+
 // The rungs of a play spot as menu doors: open ones play, and the next one shows asleep (🌱) once she has begun the one before.
 function rungDoors(spot) {
   const ctx = ladderCtx();
@@ -286,8 +303,8 @@ function startActivity(kind) {
   if (wind.asleep) return showSleep();
   leave();
   screen = `activity:${kind}`;
-  activitySpot = kind.startsWith('farm-') ? 'farm' : isPondKind(kind) ? 'pond' : 'garden'; // garden rungs and the garden games share the garden
-  $('back').textContent = { farm: '🐇', pond: '🪷', garden: '🌼' }[activitySpot];
+  activitySpot = kind.startsWith('farm-') ? 'farm' : kind.startsWith('woods-') ? 'woods' : isPondKind(kind) ? 'pond' : 'garden'; // garden rungs and the garden games share the garden
+  $('back').textContent = { farm: '🐇', pond: '🪷', garden: '🌼', woods: '🌳' }[activitySpot];
   $('back').setAttribute('aria-label', `Back to the ${activitySpot}`);
   markPlaying(wind);
   show('home', 'back', 'say');
@@ -320,6 +337,20 @@ async function nextPondPrompt(activity, id) {
   if (alive(id) && current) current.locked = false;
 }
 
+// The kind asked last in this topic, so a topic with several kinds does not repeat one while another waits.
+let lastWoodsKind = null;
+async function nextWoodsPrompt(topicId, id) {
+  busy = true;
+  const L = lang();
+  const kind = pickKind(topicOf(topicId), { progress, lang: L, day: dayNumber(), last: lastWoodsKind });
+  lastWoodsKind = kind;
+  const p = woodsPrompt(kind, { sub: subjectInfo(woodsSubject(kind, L)).sub, lang: L, w: innerWidth, h: innerHeight });
+  current = { kind, activity: `woods-${topicId}`, round: createRound(p.target, p.optionIds), parts: p.parts, locked: true, target: p.target, subjectName: p.subjectName };
+  world.showCards(p.cards);
+  await talk(p.parts);
+  if (alive(id) && current) current.locked = false;
+}
+
 async function nextGardenRungPrompt(kind, id) {
   busy = true;
   const p = gardenRungPrompt(kind, { sub: subjectInfo(`rung:${kind}`).sub, lang: lang() });
@@ -334,6 +365,7 @@ async function nextPrompt(activity, id) {
   if (!alive(id)) return;
   if (activity.startsWith('farm-')) return nextFarmPrompt(activity.slice(5), id);
   if (isPondKind(activity)) return nextPondPrompt(activity, id);
+  if (activity.startsWith('woods-')) return nextWoodsPrompt(activity.slice(6), id);
   if (GARDEN_RUNG_KINDS.includes(activity)) return nextGardenRungPrompt(activity, id);
   let kind = activity;
   busy = true;
@@ -408,6 +440,9 @@ function subjectParts() {
   return {
     garden: [part('phonics', 'sounds', order()), part('blend', 'blend words', blendEligible(progress.subjects.phonics ?? { introduced: [] })), ...rungs('garden')],
     pond: [part('akshar', 'aksharas', AKSHAR_ORDER), part('join', 'two-letter words', joinWords(progress).map((w) => w.word)), part('matra', 'आ words', matraWords(progress).map((w) => w.word)), ...rungs('pond')],
+    // Only the kinds she has met, in the language she met them in: each language is tracked on its own.
+    woods: WOODS_KIND_NAMES.flatMap((kind) => WOODS_LANGS.filter((l) => progress.subjects[woodsSubject(kind, l)])
+      .map((l) => part(woodsSubject(kind, l), `${WOODS_KINDS[kind].label}, ${l === 'hi' ? 'Hindi' : 'English'}`, kindOrder(kind), (x) => skillName(kind, x)))),
     farm: [...Object.entries(FARM_LABELS).map(([kind, label]) => part(`farm:${kind}`, label, farmOrder(kind, settings.numberCap))), ...rungs('farm')],
   };
 }
@@ -437,6 +472,8 @@ function subjectInfo(name) {
   }
   if (name === 'blend') { const ids = blendEligible(); return { sub: subjectOf(progress, 'blend', ids), ids }; }
   if (name.startsWith('farm:')) { const kind = name.slice(5); return { sub: farmSubject(kind), ids: farmOrder(kind, settings.numberCap) }; }
+  const w = parseWoodsSubject(name);
+  if (w) { const ids = kindOrder(w.kind); return { sub: subjectOf(progress, name, ids), ids }; }
   if (name === 'akshar') return { sub: subjectOf(progress, 'akshar', AKSHAR_ORDER), ids: AKSHAR_ORDER };
   if (name === 'join' || name === 'matra') {
     const ids = (name === 'join' ? joinWords(progress) : matraWords(progress)).map((w) => w.word);
@@ -614,7 +651,7 @@ function repeat() {
 }
 $('say').onclick = repeat;
 $('home').onclick = showIsland;
-$('back').onclick = () => (activitySpot === 'farm' ? showFarmMenu() : activitySpot === 'pond' ? showPondMenu() : showGardenMenu());
+$('back').onclick = () => (activitySpot === 'farm' ? showFarmMenu() : activitySpot === 'pond' ? showPondMenu() : activitySpot === 'woods' ? showWoodsMenu() : showGardenMenu());
 $('grownup').onclick = () => {
   cornerOpen = true;
   stopSpeaking();

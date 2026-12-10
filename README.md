@@ -59,7 +59,7 @@ makes their clips.
 ## The play spot registry and the learning map
 
 `src/engine/spots.js` lists every play spot once: name, place on the island, subjects and NEP tags. The island buttons (up to 7, in two rows on a narrow screen), the tap places, the learning map, the
-suggestion and the home ideas all read it. Story Nest, Rainbow Hill, Wonder Woods and the Art and Music corner are
+suggestion and the home ideas all read it. Story Nest, Rainbow Hill and the Art and Music corner are
 registered with `open: false`, so they stay off the island until each one's own activity is built and sets `open: true`.
 `?hooks=1&open=story,rainbow,woods,art` forces them open for the browser journey only.
 
@@ -73,6 +73,10 @@ The corner also shows one try-at-home idea a day (`src/data/home.js`, picked fro
 sunset after goodnight, one goodnight mission that is never checked; a switch in the corner turns missions off. Once
 a session on the island Mithu names one spot and it glows: the weekly focus the grown-up set (it lasts 7 days) or the spot
 with the most skills due. She still chooses where to play.
+
+## Wonder Woods
+
+Wonder Woods (back left, among the trees) asks about the world around her, in 87 skills over 7 doors: animals (homes, babies, who hatches from an egg, who says moo), plants (fruit, vegetable, on a tree or under the ground, what a plant needs), weather and what to wear, the order of the day and the night sky, body and senses, safe and healthy choices, and why things float, sink or melt. `src/data/woods.js` lists every skill; `src/activities/woods.js` builds a prompt. Each question is a tap on one of three pictures (no reading): a "map" question has its own right picture ("Where does the fish live?"), a "class" question has one right member and two foils ("Which one is a fruit?"). Each kind of question is its own engine subject in each language (`woods:homes:hi`), so due skills, new skills, mix-ups and "known" work as everywhere else, and the English skill never marks the Hindi one. Nothing asks what her family eats, wears or does. Each kind carries an NEP tag; the competency codes C-1.2, C-1.3 and C-2.4 are the nearest codes under their goals and were not re-read against NCERT's PDF.
 
 ## The island grows with her
 

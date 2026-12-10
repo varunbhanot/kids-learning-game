@@ -10,11 +10,12 @@ import { freshProgress, subjectOf } from '../src/engine/progress.js';
 import { createSubject, newItem } from '../src/engine/adaptive.js';
 import { JOLLY_ORDER } from '../src/data/phonics.js';
 import { AKSHAR_ORDER } from '../src/data/akshar.js';
+import { WOODS_KIND_NAMES, WOODS_LANGS, woodsSubject } from '../src/data/woods.js';
 import { applySpotRow, spotRow } from '../src/ui/spotrow.js';
 
 describe('spot registry', () => {
-  it('opens the three spots she knows, in the order of the island, and keeps the four chosen ones closed', () => {
-    expect(openSpots().map((s) => s.id)).toEqual(['garden', 'pond', 'farm']);
+  it('opens the three spots she knows and Wonder Woods, in the order of the island, and keeps the other chosen ones closed until their own part merges', () => {
+    expect(openSpots().map((s) => s.id)).toEqual(['garden', 'pond', 'farm', 'woods']);
     expect(SPOTS.map((s) => s.id)).toEqual(['garden', 'pond', 'farm', 'story', 'rainbow', 'woods', 'art']);
   });
 
@@ -26,7 +27,7 @@ describe('spot registry', () => {
   });
 
   it('keeps every subject of the game in exactly one spot', () => {
-    const everySubject = ['phonics', 'blend', 'akshar', 'join', 'matra', ...FARM_KINDS.map((k) => `farm:${k}`), ...RUNGS.map((r) => r.subject)];
+    const everySubject = ['phonics', 'blend', 'akshar', 'join', 'matra', ...FARM_KINDS.map((k) => `farm:${k}`), ...RUNGS.map((r) => r.subject), ...WOODS_KIND_NAMES.flatMap((k) => WOODS_LANGS.map((l) => woodsSubject(k, l)))];
     for (const name of everySubject) expect(spotOfSubject(name)).not.toBeNull();
     const all = SPOTS.flatMap((s) => s.subjects);
     expect(new Set(all).size).toBe(all.length);
@@ -42,7 +43,7 @@ describe('spot registry', () => {
   it('a spot added by one entry opens on the island, in the map data and in the suggestion', () => {
     const story = { id: 'story', name: 'Story Nest', icon: '📖', open: true, place: { x: 0, z: -3.2, radius: 2.4 }, subjects: ['story:who'], tags: { 'story:who': { goal: 'CG-9', competency: 'C-9.5' } } };
     const spots = SPOTS.map((s) => (s.id === 'story' ? story : s));
-    expect(openSpots(spots).map((s) => s.id)).toEqual(['garden', 'pond', 'farm', 'story']);
+    expect(openSpots(spots).map((s) => s.id)).toEqual(['garden', 'pond', 'farm', 'story', 'woods']);
     expect(tagOf('story:who', spots)).toEqual({ goal: 'CG-9', competency: 'C-9.5' });
     expect(tagOf('story:who')).toBeNull();
     expect(spotById('story', spots).open).toBe(true);

@@ -8,9 +8,14 @@
 import { RUNGS } from './ladder.js';
 import { FARM_KINDS } from './numeracy.js';
 import { SUBJECT_NEP } from '../data/nep.js';
+import { WOODS_KINDS, WOODS_KIND_NAMES, WOODS_LANGS, woodsSubject } from '../data/woods.js';
 
 const rungSubjects = (spot) => RUNGS.filter((r) => r.spot === spot).map((r) => r.subject);
 const unique = (list) => [...new Set(list)];
+
+// Wonder Woods keeps each kind of question apart in each language, so its subjects are kind by language.
+const woodsSubjects = WOODS_KIND_NAMES.flatMap((kind) => WOODS_LANGS.map((lang) => woodsSubject(kind, lang)));
+const woodsTags = Object.fromEntries(WOODS_KIND_NAMES.flatMap((kind) => WOODS_LANGS.map((lang) => [woodsSubject(kind, lang), WOODS_KINDS[kind].tag])));
 
 export const SPOTS = [
   { id: 'garden', name: 'Sound Garden', icon: '🌸', open: true, place: { x: -5.5, z: 1.5, radius: 3.2 }, subjects: ['phonics', 'blend', ...rungSubjects('garden')], tags: {} },
@@ -20,7 +25,7 @@ export const SPOTS = [
   // `open: true`, lists its subjects with their tags and adds its activity.
   { id: 'story', name: 'Story Nest', icon: '🦉', open: false, place: { x: 0, z: -3.2, radius: 1.5 }, subjects: [], tags: {} },
   { id: 'rainbow', name: 'Rainbow Hill', icon: '🌈', open: false, place: { x: 0, z: -6.3, radius: 1.5 }, subjects: [], tags: {} },
-  { id: 'woods', name: 'Wonder Woods', icon: '🌳', open: false, place: { x: -5.8, z: -4.6, radius: 2 }, subjects: [], tags: {} },
+  { id: 'woods', name: 'Wonder Woods', icon: '🌳', open: true, place: { x: -5.8, z: -4.6, radius: 2 }, subjects: woodsSubjects, tags: woodsTags },
   { id: 'art', name: 'Art and Music corner', icon: '🎨', open: false, place: { x: 5.8, z: -4.6, radius: 2 }, subjects: [], tags: {} },
 ];
 

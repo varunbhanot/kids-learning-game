@@ -60,7 +60,7 @@ describe('try-at-home ideas', () => {
 
   it('never picks an idea for a spot that is not open yet, however it was played', () => {
     const p = freshProgress();
-    addPlayTime(p, 'woods', 5, DAY);
+    addPlayTime(p, 'art', 5, DAY);
     expect(homeIdea(p, DAY).spot).toBeNull();
   });
 });

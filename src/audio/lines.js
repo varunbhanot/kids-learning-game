@@ -7,6 +7,7 @@ import { AKSHAR, AKSHAR_WORDS, JOIN_WORDS, MATRA_WORDS, WORDS2, WORDS3, MATRA_SH
 import { PHRASES, GAPPED, SHAPE_GAPPED, LADDER_PHRASE_KEYS, feedFrames, sceneLine } from '../data/variety.js';
 import { STICKER_SETS } from '../data/stickers.js';
 import { MISSIONS, MISSION_LEAD } from '../data/home.js';
+import { WOODS_KINDS } from '../data/woods.js';
 import { FEED_SCENES, ADD_SCENES, TAKE_SCENES, TAKERS } from '../data/scenes.js';
 
 // The longest a shipped clip may run: the game stops waiting for one after this, and the maker rejects longer ones.
@@ -89,6 +90,9 @@ export function fixedLines() {
     SINGLE.forEach((k) => add(lang, T[k]));
     add(lang, T.hello('')); add(lang, T.sunset(''));
     FARM_SINGLE.forEach((k) => add(lang, F[k]));
+    add(lang, T.woodsWelcome);
+    // Wonder Woods: each question is one clip, a question for the whole kind or one for each item.
+    for (const kind of Object.values(WOODS_KINDS)) (kind.type === 'class' ? [kind] : kind.items).forEach((x) => add(lang, x.ask[lang]));
     // Mithu's island suggestions and the goodnight missions are heard by every child, so each has a clip.
     Object.values(T.suggest).forEach((x) => add(lang, x));
     add(lang, MISSION_LEAD[lang]);
