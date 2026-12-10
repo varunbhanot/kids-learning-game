@@ -72,8 +72,8 @@ describe('learning map', () => {
     expect(row(map, 'CG-3').leftToYou).toBe(true);
     expect(row(map, 'CG-13').leftToYou).toBe(true);
     expect(row(map, 'CG-4')).toMatchObject({ leftToYou: false, spots: [] }); // the Story Nest is planned but not open yet
-    // CG-2 is tracked on Rainbow Hill (KILG-47 part rainbow-hill), so it has a spot and no example to leave to her
-    expect(row(map, 'CG-2')).toMatchObject({ leftToYou: false, spots: [{ id: 'rainbow', name: 'Rainbow Hill', minutes: 0 }], example: null });
+    // CG-2 is tracked on Rainbow Hill and Wonder Woods, so it has a spot and no example to leave to her
+    expect(row(map, 'CG-2')).toMatchObject({ leftToYou: false, spots: [{ id: 'rainbow', name: 'Rainbow Hill', minutes: 0 }, { id: 'woods', name: 'Wonder Woods', minutes: 0 }], example: null });
     expect(row(map, 'CG-12').spots).toEqual([]); // the Art and Music corner is not built yet
   });
 
