@@ -15,6 +15,7 @@ const shot = async (page, name) => {
 
 const seed = seedProgress;
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('mithu.progress.v2')));
+const played = (page) => page.evaluate(() => window.__mithu.playedClips());
 const spoken = (page) => page.evaluate(() => window.__mithu.spoken());
 
 const hindiVoice = (page) => page.addInitScript(() => {
@@ -29,9 +30,9 @@ test('Sound Garden: the blend train known wakes Read a word once; the next rung 
   expect(await page.evaluate(() => window.__mithu.openRungs())).toEqual(['read']);
   expect((await state(page)).woke).toEqual({});
   await page.mouse.click(600, 120); // the first touch greets her, then Mithu says what woke
-  await expect.poll(async () => (await spoken(page)).includes(STRINGS.en.woke.garden)).toBe(true);
+  await expect.poll(async () => (await played(page)).includes(`en|${STRINGS.en.woke.garden}`)).toBe(true);
   expect((await state(page)).woke).toEqual({ read: true });
-  expect((await spoken(page)).filter((x) => x.includes('woke up'))).toEqual([STRINGS.en.woke.garden]);
+  expect((await played(page)).filter((x) => x.includes('woke up'))).toEqual([`en|${STRINGS.en.woke.garden}`]);
 
   await page.click('#spot-garden');
   await expect(page.locator('#rung-read')).not.toHaveClass(/asleep/);
@@ -58,7 +59,9 @@ test('Mithu announces a woken rung once: a reload does not say it again', async 
   await expect.poll(async () => (await state(page)).screen).toBe('island');
   await page.mouse.click(600, 120);
   await expect.poll(async () => (await spoken(page)).length).toBeGreaterThan(0);
-  expect((await spoken(page)).some((x) => x.includes('woke up'))).toBe(false);
+  // A clip is logged in spoken() only when it ends, so look at the clips that started and give a repeat time to start.
+  await page.waitForTimeout(1500);
+  expect((await played(page)).some((x) => x.includes('woke up'))).toBe(false);
 });
 
 test('Counting Farm: numerals known wake Before and after; the question shows a ? and a right tap is saved under it', async ({ page }) => {
