@@ -120,17 +120,17 @@ test('Mithu suggests the spot with the most skills due, once a session, and it g
   await expect.poll(async () => (await state(page)).suggested).toBe('pond');
   await expect(page.locator('#spot-pond')).toHaveClass(/suggested/);
   await expect(page.locator('#spot-garden')).not.toHaveClass(/suggested/);
-  expect((await page.evaluate(() => window.__mithu.spoken())).join(' ')).toContain(STRINGS.en.suggest.pond);
+  await expect.poll(async () => (await page.evaluate(() => window.__mithu.playedClips())).includes(`en|${STRINGS.en.suggest.pond}`)).toBe(true);
   await shot(page, 'suggestion');
   // she picks another spot, and when she is back the same session does not suggest again
   await page.click('#spot-garden');
   await expect.poll(async () => (await state(page)).screen).toBe('garden');
-  const before = (await page.evaluate(() => window.__mithu.spoken())).filter((x) => x === STRINGS.en.suggest.pond).length;
+  const before = (await page.evaluate(() => window.__mithu.playedClips())).filter((x) => x === `en|${STRINGS.en.suggest.pond}`).length;
   await page.click('#home');
   await expect.poll(async () => (await state(page)).screen).toBe('island');
   await page.waitForTimeout(1500);
   await expect(page.locator('#spot-pond')).not.toHaveClass(/suggested/);
-  expect((await page.evaluate(() => window.__mithu.spoken())).filter((x) => x === STRINGS.en.suggest.pond).length).toBe(before);
+  expect((await page.evaluate(() => window.__mithu.playedClips())).filter((x) => x === `en|${STRINGS.en.suggest.pond}`).length).toBe(before);
 });
 
 test('a new tablet with nothing due gets no suggestion', async ({ page }) => {
@@ -152,7 +152,7 @@ test('a weekly focus set after Mithu has already suggested a spot is suggested a
   await expect.poll(async () => (await state(page)).suggested).toBe('farm');
   await expect(page.locator('#spot-farm')).toHaveClass(/suggested/);
   await expect(page.locator('#spot-pond')).not.toHaveClass(/suggested/);
-  await expect.poll(async () => (await page.evaluate(() => window.__mithu.spoken())).includes(STRINGS.en.suggest.farm)).toBe(true);
+  await expect.poll(async () => (await page.evaluate(() => window.__mithu.playedClips())).includes(`en|${STRINGS.en.suggest.farm}`)).toBe(true);
   expect((await page.evaluate(() => window.__mithu.settings())).focus).toBe('farm');
 });
 
@@ -162,7 +162,7 @@ test('a first tap on the grown-up button does not spend the suggestion; it comes
   await page.click('#grownup');
   await page.waitForTimeout(2500);
   expect((await state(page)).suggested).toBeNull();
-  expect((await page.evaluate(() => window.__mithu.spoken())).includes(STRINGS.en.suggest.pond)).toBe(false);
+  expect((await page.evaluate(() => window.__mithu.playedClips())).includes(`en|${STRINGS.en.suggest.pond}`)).toBe(false);
   await page.click('#gate-cancel');
   await expect.poll(async () => (await state(page)).suggested).toBe('pond');
   await expect(page.locator('#spot-pond')).toHaveClass(/suggested/);

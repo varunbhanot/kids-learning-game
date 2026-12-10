@@ -120,7 +120,8 @@ test('a rung that woke is announced on the island, not inside the open book', as
   });
   await openGame(page);
   const woke = STRINGS.en.woke.garden;
-  const spoken = () => page.evaluate(() => window.__mithu.spoken());
+  // playedClips logs a clip when it starts, so a woke line started inside the book would show at once.
+  const started = async () => (await page.evaluate(() => window.__mithu.playedClips())).includes(`en|${woke}`);
   // The hello lasts 6 s instead of 250 ms, so the book is open well before it ends and the woke line that follows it.
   await page.evaluate(() => { window.__speechMs = 6000; });
   await page.mouse.click(600, 120);
@@ -128,8 +129,8 @@ test('a rung that woke is announced on the island, not inside the open book', as
   await page.click('#book');
   await expect(page.locator('#bookview')).toBeVisible();
   await page.waitForTimeout(7500); // past the end of the hello
-  expect(await spoken()).not.toContain(woke);
+  expect(await started()).toBe(false);
   expect((await state(page)).woke).toEqual({});
   await page.click('#book-close');
-  await expect.poll(async () => (await spoken()).includes(woke)).toBe(true);
+  await expect.poll(started).toBe(true);
 });
