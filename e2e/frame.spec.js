@@ -74,16 +74,18 @@ test('with the planned spots open the island has seven buttons in one row on a w
     await expect.poll(async () => (await state(page)).screen).toBe('island');
   }
   // Source: review of the island frame: a tap anywhere on a place's picture, not only its middle, is that place.
-  const edges = [['story', 0.55, 1.5], ['story', 0.55, 0.6], ['rainbow', 0.55, 1.0], ['rainbow', -0.55, 1.0]];
+  const edges = [['story', 0.55, 1.5], ['story', 0.3, 0.6], ['rainbow', 0.55, 1.0], ['rainbow', -0.55, 1.0]];
   for (const [id, dx, y] of edges) {
+    await page.waitForTimeout(1500); // Mithu flies home after a tap; her tail covers part of the nest once she is there
     const at = await page.evaluate(([i, d, h]) => window.__mithu.spotScreen(i, d, h), [id, dx, y]);
     await page.mouse.click(at.x, at.y);
     await expect.poll(async () => (await state(page)).screen, { message: `${id} at ${dx},${y}` }).toBe(id);
     await page.click('#home');
     await expect.poll(async () => (await state(page)).screen).toBe('island');
   }
-  // A flower at the back of the garden is the garden, not the place behind it.
-  const back = await page.evaluate(() => window.__mithu.spotScreen('garden', 0, 0.3, -2.2));
+  // The head of a flower at the back of the garden is the garden, not the place behind it.
+  await page.waitForTimeout(1500);
+  const back = await page.evaluate(() => window.__mithu.spotScreen('garden', -0.47, 1.59, -2.14));
   await page.mouse.click(back.x, back.y);
   await expect.poll(async () => (await state(page)).screen).toBe('garden');
   await page.click('#home');
@@ -266,4 +268,21 @@ test('saving the grown-up corner with an expired focus leaves the focus as it wa
   await page.click('#p-save');
   const s = await page.evaluate(() => window.__mithu.settings());
   expect([s.focus, s.focusSince]).toEqual(['farm', 1]);
+});
+
+// Source: review of the island frame: choosing a spot again after its week ran out is a new choice, so Mithu says it
+// and the saved start day moves to today, though the spot is the same one as before.
+test('picking an expired focus again suggests it at once and starts a fresh week', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('mithu.settings.v1', JSON.stringify({ focus: 'farm', focusSince: 1 })); });
+  await seed(page, dueSave([['akshar', AKSHAR_ORDER, 6]]));
+  await openGame(page);
+  await page.mouse.click(600, 300);
+  await expect.poll(async () => (await state(page)).suggested).toBe('pond');
+  await openParentCorner(page);
+  await page.selectOption('#p-focus', 'farm');
+  await page.click('#p-save');
+  await expect.poll(async () => (await state(page)).suggested).toBe('farm');
+  const s = await page.evaluate(() => window.__mithu.settings());
+  expect(s.focus).toBe('farm');
+  expect(s.focusSince).toBeGreaterThan(1);
 });

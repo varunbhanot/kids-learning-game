@@ -627,7 +627,7 @@ $('grownup').onclick = () => {
     today: dayNumber,
     setSettings: (next) => {
       // A focus the grown-up has just chosen is worth one fresh line, even if Mithu already suggested a spot this session.
-      if ('focus' in next && next.focus !== settings.focus) { suggestedThisSession = false; suggestedSpot = null; }
+      if ('focus' in next) { suggestedThisSession = false; suggestedSpot = null; }
       settings = { ...settings, ...next }; saveSettings(settings); },
     wake: () => { wake(); },
     reset: () => { clearProgress(); Object.assign(progress, freshProgress()); world.clearStickers(); newBloom = false; showGrowth({ instant: true }); },
